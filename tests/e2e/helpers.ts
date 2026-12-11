@@ -1,8 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 
-/** Pin "today" to 2026-09-20 PDT (mid First Hunt for Astronomy, Series 12 live). */
+/** Pin "today" to 2026-12-06 PST (mid Second Hunt for Astronomy, Series 12 live). */
 export async function pinTestDate(page: Page) {
-  const fixed = new Date('2026-09-20T12:00:00-07:00').getTime();
+  const fixed = new Date('2026-12-06T12:00:00-08:00').getTime();
   await page.addInitScript((now: number) => {
     const RealDate = Date;
     const fixedDate = new RealDate(now);

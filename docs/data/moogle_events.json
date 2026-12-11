@@ -1,13 +1,876 @@
 {
   "events": [
     {
+      "key": "moogle-2026-astronomy-2",
+      "name": "The Second Hunt for Astronomy",
+      "tomeType": "Irregular Tomestone of Astronomy II",
+      "start": "2026-12-01",
+      "end": "2027-01-11",
+      "patch": "7.58",
+      "active": true,
+      "duties": [
+        {
+          "id": "hullbreaker",
+          "name": "Hullbreaker Isle",
+          "tomes": 4,
+          "avgMinutes": 18,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "tamtara_hard",
+          "name": "The Tam-Tara Deepcroft (Hard)",
+          "tomes": 4,
+          "avgMinutes": 18,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "meridianum",
+          "name": "Castrum Meridianum",
+          "tomes": 4,
+          "avgMinutes": 16,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "praetorium",
+          "name": "The Praetorium",
+          "tomes": 7,
+          "avgMinutes": 25,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "pharos_hard",
+          "name": "Pharos Sirius (Hard)",
+          "tomes": 4,
+          "avgMinutes": 20,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "amdapor_hard",
+          "name": "The Lost City of Amdapor (Hard)",
+          "tomes": 4,
+          "avgMinutes": 20,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "tower_zot",
+          "name": "The Tower of Zot",
+          "tomes": 4,
+          "avgMinutes": 22,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "tower_babil",
+          "name": "The Tower of Babil",
+          "tomes": 4,
+          "avgMinutes": 22,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "vanaspati",
+          "name": "Vanaspati",
+          "tomes": 4,
+          "avgMinutes": 22,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "ktisis",
+          "name": "Ktisis Hyperboreia",
+          "tomes": 4,
+          "avgMinutes": 22,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "aitiascope",
+          "name": "The Aitiascope",
+          "tomes": 4,
+          "avgMinutes": 23,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "dead_ends",
+          "name": "The Dead Ends",
+          "tomes": 4,
+          "avgMinutes": 23,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "ihuykatumu",
+          "name": "Ihuykatumu",
+          "tomes": 4,
+          "avgMinutes": 23,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "worqor_zormor",
+          "name": "Worqor Zormor",
+          "tomes": 4,
+          "avgMinutes": 23,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "skydeep_cenote",
+          "name": "The Skydeep Cenote",
+          "tomes": 4,
+          "avgMinutes": 24,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "vanguard",
+          "name": "Vanguard",
+          "tomes": 4,
+          "avgMinutes": 24,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "origenics",
+          "name": "Origenics",
+          "tomes": 4,
+          "avgMinutes": 24,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "alexandria",
+          "name": "Alexandria",
+          "tomes": 4,
+          "avgMinutes": 25,
+          "category": "dungeon",
+          "casual": true
+        },
+        {
+          "id": "jeuno",
+          "name": "Jeuno: The First Walk",
+          "tomes": 7,
+          "avgMinutes": 35,
+          "category": "alliance",
+          "casual": false
+        },
+        {
+          "id": "sandoria",
+          "name": "San d'Oria: The Second Walk",
+          "tomes": 8,
+          "avgMinutes": 38,
+          "category": "alliance",
+          "casual": false
+        },
+        {
+          "id": "windurst",
+          "name": "Windurst: The Third Walk",
+          "tomes": 9,
+          "avgMinutes": 40,
+          "category": "alliance",
+          "casual": false
+        },
+        {
+          "id": "asph1",
+          "name": "Asphodelos: The First Circle",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "raid",
+          "casual": true
+        },
+        {
+          "id": "asph2",
+          "name": "Asphodelos: The Second Circle",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "raid",
+          "casual": true
+        },
+        {
+          "id": "asph3",
+          "name": "Asphodelos: The Third Circle",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "raid",
+          "casual": true
+        },
+        {
+          "id": "asph4",
+          "name": "Asphodelos: The Fourth Circle",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "raid",
+          "casual": true
+        },
+        {
+          "id": "abyss5",
+          "name": "Abyssos: The Fifth Circle",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "raid",
+          "casual": true
+        },
+        {
+          "id": "abyss6",
+          "name": "Abyssos: The Sixth Circle",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "raid",
+          "casual": true
+        },
+        {
+          "id": "abyss7",
+          "name": "Abyssos: The Seventh Circle",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "raid",
+          "casual": true
+        },
+        {
+          "id": "abyss8",
+          "name": "Abyssos: The Eighth Circle",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "raid",
+          "casual": true
+        },
+        {
+          "id": "anab9",
+          "name": "Anabaseios: The Ninth Circle",
+          "tomes": 2,
+          "avgMinutes": 8,
+          "category": "raid",
+          "casual": true
+        },
+        {
+          "id": "anab10",
+          "name": "Anabaseios: The Tenth Circle",
+          "tomes": 2,
+          "avgMinutes": 8,
+          "category": "raid",
+          "casual": true
+        },
+        {
+          "id": "anab11",
+          "name": "Anabaseios: The Eleventh Circle",
+          "tomes": 2,
+          "avgMinutes": 8,
+          "category": "raid",
+          "casual": true
+        },
+        {
+          "id": "anab12",
+          "name": "Anabaseios: The Twelfth Circle",
+          "tomes": 2,
+          "avgMinutes": 8,
+          "category": "raid",
+          "casual": true
+        },
+        {
+          "id": "decumana",
+          "name": "The Porta Decumana",
+          "tomes": 3,
+          "avgMinutes": 9,
+          "category": "msq",
+          "casual": true
+        },
+        {
+          "id": "final_day",
+          "name": "The Final Day",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "trials",
+          "casual": true
+        },
+        {
+          "id": "storm_crown",
+          "name": "Storm's Crown",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "trials",
+          "casual": true
+        },
+        {
+          "id": "mount_ordeals",
+          "name": "Mount Ordeals",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "trials",
+          "casual": true
+        },
+        {
+          "id": "voidcast_dais",
+          "name": "The Voidcast Dais",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "trials",
+          "casual": true
+        },
+        {
+          "id": "abyssal_fracture",
+          "name": "The Abyssal Fracture",
+          "tomes": 2,
+          "avgMinutes": 7,
+          "category": "trials",
+          "casual": true
+        },
+        {
+          "id": "interphos",
+          "name": "The Interphos",
+          "tomes": 2,
+          "avgMinutes": 8,
+          "category": "trials",
+          "casual": true
+        },
+        {
+          "id": "recollection",
+          "name": "Recollection",
+          "tomes": 2,
+          "avgMinutes": 8,
+          "category": "trials",
+          "casual": true
+        },
+        {
+          "id": "ageless_necropolis",
+          "name": "The Ageless Necropolis",
+          "tomes": 2,
+          "avgMinutes": 8,
+          "category": "trials",
+          "casual": true
+        },
+        {
+          "id": "hell_on_rails",
+          "name": "Hell on Rails",
+          "tomes": 2,
+          "avgMinutes": 8,
+          "category": "trials",
+          "casual": true
+        },
+        {
+          "id": "borderland",
+          "name": "Borderland Ruins (Secure)",
+          "tomes": "3-5",
+          "avgMinutes": 17,
+          "category": "pvp",
+          "casual": true
+        },
+        {
+          "id": "seal_rock",
+          "name": "Seal Rock (Seize)",
+          "tomes": "3-5",
+          "avgMinutes": 17,
+          "category": "pvp",
+          "casual": true
+        },
+        {
+          "id": "fields_glory",
+          "name": "Fields of Glory (Shatter)",
+          "tomes": "3-5",
+          "avgMinutes": 17,
+          "category": "pvp",
+          "casual": true
+        },
+        {
+          "id": "onsal",
+          "name": "Onsal Hakair (Danshig Naadam)",
+          "tomes": "3-5",
+          "avgMinutes": 17,
+          "category": "pvp",
+          "casual": true
+        },
+        {
+          "id": "worqor_chirteh",
+          "name": "Worqor Chirteh (Triumph)",
+          "tomes": "3-5",
+          "avgMinutes": 17,
+          "category": "pvp",
+          "casual": true
+        },
+        {
+          "id": "hidden_gorge",
+          "name": "Hidden Gorge (Rival Wings)",
+          "tomes": "3-5",
+          "avgMinutes": 12,
+          "category": "pvp",
+          "casual": true
+        },
+        {
+          "id": "gate",
+          "name": "GATE",
+          "tomes": "1-10",
+          "avgMinutes": 20,
+          "category": "gold_saucer",
+          "casual": true
+        },
+        {
+          "id": "ocean_fishing",
+          "name": "Ocean Fishing",
+          "tomes": "5-10",
+          "avgMinutes": 120,
+          "category": "fishing",
+          "casual": true
+        }
+      ],
+      "shop": [
+        {
+          "id": "uolon_horn",
+          "name": "Uolon Horn (Mount)",
+          "cost": 100,
+          "category": "mount",
+          "unique": true,
+          "img": "/data/moogle/202609/uolon_horn.png",
+          "desc": "New mount. Also requires 10x Uolon Horn Tokens from minimog (1/week) + ultimog (5/event). In this event the tokens can also be bought for 30 tomes each.",
+          "tokenCost": 10,
+          "collectId": 414,
+          "collectImg": "/data/collect-preview/mounts/414.png"
+        },
+        {
+          "id": "dodo_horn",
+          "name": "Dodo Horn",
+          "cost": 100,
+          "category": "mount",
+          "unique": true,
+          "img": "/data/moogle/202612/mount_dodo_horn.png",
+          "desc": "Rare drop from Platinum-haloed Sack (Heaven-on-High), Materiel Container 4.0, and bronze/silver overworld chests in The Occult Crescent: North Horn.",
+          "collectId": 159,
+          "collectImg": "/data/collect-preview/mounts/159.png"
+        },
+        {
+          "id": "diamond_gwiber_trumpet",
+          "name": "Diamond Gwiber Trumpet",
+          "cost": 50,
+          "category": "mount",
+          "unique": true,
+          "img": "/data/moogle/202612/mount_diamond_gwiber.png",
+          "desc": "Random drop from The Cloud Deck (Extreme), or 99 Diamond Totems.",
+          "collectId": 249,
+          "collectImg": "/data/collect-preview/mounts/249.png"
+        },
+        {
+          "id": "orch_promises",
+          "name": "Promises to Keep Orchestrion Roll",
+          "cost": 50,
+          "category": "orchestrion",
+          "unique": true,
+          "img": "/data/moogle/202612/orch_promises.png",
+          "collectId": 419
+        },
+        {
+          "id": "gear_company_tabard",
+          "name": "Company Tabard",
+          "cost": 50,
+          "category": "gear",
+          "unique": true,
+          "img": "/data/moogle/202612/gear_company_tabard.png",
+          "desc": "Crafted with Dusk Leather from Free Company airships — very hard to get outside this event."
+        },
+        {
+          "id": "emote_unseemly",
+          "name": "Ballroom Etiquette - Unseemly Exertions",
+          "cost": 30,
+          "category": "emote",
+          "unique": true,
+          "img": "/data/moogle/202612/emote_unseemly.png",
+          "desc": "Teaches the /winded emote. Normally 6 Mythic Clan Mark Logs from Eschina in Rhalgr’s Reach.",
+          "collectId": 170
+        },
+        {
+          "id": "minion_drippy",
+          "name": "Drippy",
+          "cost": 30,
+          "category": "minion",
+          "unique": true,
+          "img": "/data/moogle/202612/minion_drippy.png",
+          "collectId": 405,
+          "collectImg": "/data/collect-preview/minions/405.png"
+        },
+        {
+          "id": "barding_ala_mhigan",
+          "name": "Ala Mhigan Barding",
+          "cost": 30,
+          "category": "barding",
+          "unique": true,
+          "img": "/data/moogle/202612/barding_ala_mhigan.png",
+          "collectId": 54
+        },
+        {
+          "id": "mount_reveling_kamuy",
+          "name": "Reveling Kamuy Fife",
+          "cost": 30,
+          "category": "mount",
+          "unique": true,
+          "img": "/data/moogle/202612/mount_reveling_kamuy.png",
+          "desc": "Random drop from The Pool of Tribute (Extreme), or 99 Revel Totems.",
+          "collectId": 116,
+          "collectImg": "/data/collect-preview/mounts/116.png"
+        },
+        {
+          "id": "uolon_token",
+          "name": "Uolon Horn Token",
+          "cost": 30,
+          "category": "other",
+          "unique": false,
+          "img": "/data/moogle/202612/uolon_token.png",
+          "desc": "New in this phase: buy the remaining Uolon Horn Tokens outright at 30 tomes each (10 needed)."
+        },
+        {
+          "id": "gear_company_hat",
+          "name": "Company Hat",
+          "cost": 30,
+          "category": "gear",
+          "unique": true,
+          "img": "/data/moogle/202612/gear_company_hat.png",
+          "desc": "Crafted with Dusk Leather from Free Company airships."
+        },
+        {
+          "id": "gear_qiqirn_earring",
+          "name": "Qiqirn Earring",
+          "cost": 30,
+          "category": "gear",
+          "unique": true,
+          "img": "/data/moogle/202612/gear_qiqirn_earring.png",
+          "desc": "Gold rating on the FATE \"Metal Gears Revengeance 2\" in The Dravanian Hinterlands."
+        },
+        {
+          "id": "mgp_platinum",
+          "name": "MGP Platinum Card",
+          "cost": 30,
+          "category": "other",
+          "unique": false,
+          "img": "/data/common/mgp_platinum.png"
+        },
+        {
+          "id": "housing_coffee_service",
+          "name": "Countertop Coffee Service",
+          "cost": 20,
+          "category": "housing",
+          "unique": false,
+          "img": "/data/moogle/202612/housing_coffee_service.png"
+        },
+        {
+          "id": "housing_side_tied_curtain",
+          "name": "Side-tied Curtain",
+          "cost": 20,
+          "category": "housing",
+          "unique": false,
+          "img": "/data/moogle/202612/housing_side_tied_curtain.png"
+        },
+        {
+          "id": "housing_tatami_loft",
+          "name": "Tatami Loft",
+          "cost": 20,
+          "category": "housing",
+          "unique": false,
+          "img": "/data/moogle/202612/housing_tatami_loft.png",
+          "desc": "Weaver craft that needs Rush Grass from the Curious Crop Exchange."
+        },
+        {
+          "id": "gear_plague_bringer",
+          "name": "Plague Bringer's Coat",
+          "cost": 15,
+          "category": "gear",
+          "unique": true,
+          "img": "/data/moogle/202612/gear_plague_bringer.png"
+        },
+        {
+          "id": "gear_daring_duelist",
+          "name": "Coat of the Daring Duelist",
+          "cost": 15,
+          "category": "gear",
+          "unique": true,
+          "img": "/data/moogle/202612/gear_daring_duelist.png"
+        },
+        {
+          "id": "gear_lost_thief",
+          "name": "Coat of the Lost Thief",
+          "cost": 15,
+          "category": "gear",
+          "unique": true,
+          "img": "/data/moogle/202612/gear_lost_thief.png"
+        },
+        {
+          "id": "gear_plague_doctor",
+          "name": "Plague Doctor's Coat",
+          "cost": 15,
+          "category": "gear",
+          "unique": true,
+          "img": "/data/moogle/202612/gear_plague_doctor.png"
+        },
+        {
+          "id": "map_conceivably",
+          "name": "Conceivably Special Timeworn Map",
+          "cost": 15,
+          "category": "map",
+          "unique": false,
+          "img": "/data/common/timeworn_map.png"
+        },
+        {
+          "id": "map_presumably",
+          "name": "Presumably Special Timeworn Map",
+          "cost": 15,
+          "category": "map",
+          "unique": false,
+          "img": "/data/common/timeworn_map.png"
+        },
+        {
+          "id": "triad_mnaago",
+          "name": "M'naago Card",
+          "cost": 10,
+          "category": "triad",
+          "unique": true,
+          "img": "/data/common/tripletriad2.png",
+          "desc": "Requires quest \"A Haven for the Bold\".",
+          "collectId": 186,
+          "collectImg": "/data/collect-preview/cards/186.png"
+        },
+        {
+          "id": "triad_qiqirn_meateater",
+          "name": "Qiqirn Meateater Card",
+          "cost": 10,
+          "category": "triad",
+          "unique": true,
+          "img": "/data/common/tripletriad3.png",
+          "desc": "Requires quest \"Delicate as a Flower\".",
+          "collectId": 205,
+          "collectImg": "/data/collect-preview/cards/205.png"
+        },
+        {
+          "id": "attire_coffer",
+          "name": "Casual Attire Coffer",
+          "cost": 10,
+          "category": "gear",
+          "unique": false,
+          "img": "/data/common/attire_coffer.png",
+          "desc": "Possible reward from Kupo of Fortune."
+        },
+        {
+          "id": "triad_hancock",
+          "name": "Hancock Card",
+          "cost": 7,
+          "category": "triad",
+          "unique": true,
+          "img": "/data/common/tripletriad1.png",
+          "desc": "Requires MSQ \"By the Grace of Lord Lolorito\".",
+          "collectId": 219,
+          "collectImg": "/data/collect-preview/cards/219.png"
+        },
+        {
+          "id": "minion_pegasus",
+          "name": "Pegasus Colt",
+          "cost": 7,
+          "category": "minion",
+          "unique": true,
+          "img": "/data/moogle/202612/minion_pegasus.png",
+          "desc": "800 Skybuilders’ Scrip from Enie in the Firmament.",
+          "collectId": 194,
+          "collectImg": "/data/collect-preview/minions/194.png"
+        },
+        {
+          "id": "barding_lunar",
+          "name": "Lunar Barding",
+          "cost": 5,
+          "category": "barding",
+          "unique": true,
+          "img": "/data/moogle/202612/barding_lunar.png",
+          "collectId": 64
+        },
+        {
+          "id": "orch_dancing_mad",
+          "name": "Dancing Mad - Movement IV Orchestrion Roll",
+          "cost": 3,
+          "category": "orchestrion",
+          "unique": true,
+          "img": "/data/moogle/202612/orch_dancing_mad.png",
+          "collectId": 260
+        },
+        {
+          "id": "misc_jobmastery",
+          "name": "Magicked Prism (Job Mastery) x10",
+          "cost": 1,
+          "category": "other",
+          "unique": true,
+          "img": "/data/common/misc_pouch.png"
+        }
+      ],
+      "weeks": [
+        {
+          "week": 1,
+          "start": "2026-12-01",
+          "end": "2026-12-07"
+        },
+        {
+          "week": 2,
+          "start": "2026-12-08",
+          "end": "2026-12-14"
+        },
+        {
+          "week": 3,
+          "start": "2026-12-15",
+          "end": "2026-12-21"
+        },
+        {
+          "week": 4,
+          "start": "2026-12-22",
+          "end": "2026-12-28"
+        },
+        {
+          "week": 5,
+          "start": "2026-12-29",
+          "end": "2027-01-04"
+        },
+        {
+          "week": 6,
+          "start": "2027-01-05",
+          "end": "2027-01-11"
+        }
+      ],
+      "announcements": [
+        {
+          "id": "ann-uolon",
+          "title": "Uolon Horn needs tokens",
+          "body": "Uolon Horn costs 100 tomes + 10 Uolon Horn Tokens. Minimog gives 1/week, Ultimog (treasure dungeon x5) gives 5 — and this phase lets you buy the shortfall for 30 tomes each.",
+          "type": "tip"
+        },
+        {
+          "id": "ann-weekly",
+          "title": "Weekly objective",
+          "body": "One random standard duty is assigned weekly for +20 tomes (claim in Mogpendium). Hidden Gorge matches are more frequent during this event.",
+          "type": "tip"
+        },
+        {
+          "id": "ann-deadlines",
+          "title": "Claim and exchange deadlines",
+          "body": "Tomes can only be earned during the event (ends Jan 11, 2027). Mogpendium reward claims stay open until Patch 8.05; the Itinerant Moogle item exchange stays open until Patch 8.1.",
+          "type": "tip"
+        },
+        {
+          "id": "ann-new",
+          "title": "New in the Second Hunt",
+          "body": "Headline drops are the Dodo Horn and Diamond Gwiber Trumpet, plus Pegasus Colt, Drippy and the /winded emote. Minimog weeks lean on Zadnor (Save the Queen) and Pilgrim’s Traverse.",
+          "type": "tip"
+        }
+      ],
+      "challenges": {
+        "weekly": [
+          {
+            "id": "w1_1",
+            "week": 1,
+            "name": "Weekly Objective (random standard)",
+            "bonus": 20,
+            "requirement": null
+          },
+          {
+            "id": "w2_1",
+            "week": 2,
+            "name": "Weekly Objective (random standard)",
+            "bonus": 20,
+            "requirement": null
+          },
+          {
+            "id": "w3_1",
+            "week": 3,
+            "name": "Weekly Objective (random standard)",
+            "bonus": 20,
+            "requirement": null
+          },
+          {
+            "id": "w4_1",
+            "week": 4,
+            "name": "Weekly Objective (random standard)",
+            "bonus": 20,
+            "requirement": null
+          },
+          {
+            "id": "w5_1",
+            "week": 5,
+            "name": "Weekly Objective (random standard)",
+            "bonus": 20,
+            "requirement": null
+          },
+          {
+            "id": "w6_1",
+            "week": 6,
+            "name": "Weekly Objective (random standard)",
+            "bonus": 20,
+            "requirement": null
+          }
+        ],
+        "minimog": [
+          {
+            "id": "m1",
+            "week": 1,
+            "name": "5x Zadnor skirmishes OR Grand Company supply missions",
+            "bonus": 10,
+            "tokens": 1,
+            "requirement": "Expert delivery (turning in dungeon gear) also counts for the supply mission option"
+          },
+          {
+            "id": "m2",
+            "week": 2,
+            "name": "Zadnor Critical Engagement OR 3x chocobo races",
+            "bonus": 10,
+            "tokens": 1,
+            "requirement": "Either option pays the weekly reward once — completing both does not pay twice"
+          },
+          {
+            "id": "m3",
+            "week": 3,
+            "name": "5x Zadnor skirmishes OR 3x Wondrous Tails stamps",
+            "bonus": 10,
+            "tokens": 1,
+            "requirement": "Stamps only count on your current Wondrous Tails journal"
+          },
+          {
+            "id": "m4",
+            "week": 4,
+            "name": "Zadnor Critical Engagement OR 6x custom deliveries",
+            "bonus": 10,
+            "tokens": 1,
+            "requirement": "Any custom delivery recipient counts — 6 hand-ins total during the week"
+          },
+          {
+            "id": "m5",
+            "week": 5,
+            "name": "Delubrum Reginae OR clear Pilgrim's Traverse x4",
+            "bonus": 30,
+            "tokens": 1,
+            "requirement": "Delubrum Reginae (Savage) doesn't count; a Pilgrim's Traverse ‘area’ is any 10-floor set. Week 5 pays 30 instead of 10"
+          },
+          {
+            "id": "m6",
+            "week": 6,
+            "name": "The Dalriada (Zadnor) OR The Merchant's Tale x4",
+            "bonus": 30,
+            "tokens": 1,
+            "requirement": "Final week pays 30 instead of 10"
+          }
+        ],
+        "ultimog": [
+          {
+            "id": "u1",
+            "name": "Enter a treasure dungeon x5",
+            "bonus": 50,
+            "tokens": 5,
+            "requirement": "Via a teleportation portal; abandoning midway does not count, but being kicked out after a wipe does"
+          }
+        ]
+      }
+    },
+    {
       "key": "moogle-2026-astronomy-1",
       "name": "The First Hunt for Astronomy",
       "tomeType": "Irregular Tomestone of Astronomy I",
       "start": "2026-09-09",
       "end": "2026-10-19",
       "patch": "7.56",
-      "active": true,
+      "active": false,
       "duties": [
         {
           "id": "halatali_hard",

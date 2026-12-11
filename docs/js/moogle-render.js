@@ -379,7 +379,7 @@ function _renderSummaryPanel(pfx, total, remaining, purchased, projected, afterC
       const attainable = have + avail >= need;
       tokEl.innerHTML = short <= 0 ? `🎟 Tokens: <strong>${have}/${need}</strong> ✓ covered`
         : attainable ? `🎟 Tokens: <strong>${have}/${need}</strong> — need ${short} more (still earnable)`
-        : `🎟 Tokens: <strong>${have}/${need}</strong> — ⚠ need ${short} more, carry to Second Hunt!`;
+        : `🎟 Tokens: <strong>${have}/${need}</strong> — ⚠ need ${short} more (not earnable this event)`;
       tokEl.style.color = short <= 0 ? 'var(--green)' : (attainable ? 'var(--purple)' : 'var(--red)');
     } else if (have > 0) {
       tokEl.style.display = 'block';

@@ -30,7 +30,7 @@ test('moogle_events.json has active Astronomy event with valid shop/duties', asy
   const active = data.events.filter((e: any) => e.active);
   expect(active).toHaveLength(1);
   const ev = active[0];
-  expect(ev.key).toBe('moogle-2026-astronomy-1');
+  expect(ev.key).toBe('moogle-2026-astronomy-2');
   expect(ev.shop).toHaveLength(30);
   expect(ev.weeks).toHaveLength(6);
 

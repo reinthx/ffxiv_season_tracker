@@ -329,7 +329,7 @@ function tokenNeeded() {
 // Tokens still earnable this event: uncompleted minimog/ultimog challenges in
 // live or future weeks. Expired weeks are lost (their tokens can't be
 // backfilled), so they're excluded — if the remainder can't cover a wished
-// headline item, the UI points at the Second Hunt carry-over instead.
+// headline item, the UI flags the shortfall as unearnable this event.
 function tokenAvailable() {
   if (!EVENT) return 0;
   const today    = todayPT();
