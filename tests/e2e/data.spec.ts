@@ -12,6 +12,10 @@ test('series.json has Series 12 current with 25 rewards / 5 milestones', async (
   expect(current.patch).toBe('7.56');
   expect(current.rewards).toHaveLength(25);
   expect(current.rewards.filter((r: any) => r.milestone)).toHaveLength(5);
+  // Series 12 runs 7.56 → Evercold early-access maintenance (last playable day
+  // before the Friday, Feb 19 2027 early access — mirrors the Dawntrail 7.0
+  // rollover, when Series 5 ended with the pre-launch maintenance).
+  expect(current.patchEnd).toBe('2027-02-17');
 
   const s11 = cur.find((s: any) => s.num === 11);
   expect(s11.current).toBe(false);
