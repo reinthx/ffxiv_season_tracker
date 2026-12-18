@@ -733,6 +733,12 @@
       ],
       "announcements": [
         {
+          "id": "ann-now",
+          "title": "Week 3 of 6 (Dec 15–21)",
+          "body": "Minimog this week: complete 5 Zadnor skirmishes <b>or</b> collect 3 Wondrous Tails stamps for 10 tomes + 1 Uolon Horn Token. The weekly objective pays +20 (claim it in the Mogpendium). GATEs respawn every 20 minutes, and Hidden Gorge queues run more often during the event. Also live as of Dec 17: the Starlight Celebration (until Dec 31, Starlight Sleigh mount, quest from Amh Garanjy in Old Gridania).",
+          "type": "tip"
+        },
+        {
           "id": "ann-uolon",
           "title": "Uolon Horn needs tokens",
           "body": "Uolon Horn costs 100 tomes + 10 Uolon Horn Tokens. Minimog gives 1/week, Ultimog (treasure dungeon x5) gives 5 — and this phase lets you buy the shortfall for 30 tomes each.",
@@ -754,6 +760,12 @@
           "id": "ann-new",
           "title": "New in the Second Hunt",
           "body": "Headline drops are the Dodo Horn and Diamond Gwiber Trumpet, plus Pegasus Colt, Drippy and the /winded emote. Minimog weeks lean on Zadnor (Save the Queen) and Pilgrim’s Traverse.",
+          "type": "tip"
+        },
+        {
+          "id": "ann-outlook",
+          "title": "Coming up",
+          "body": "Crucible Rankings Season 2 (started Dec 7) and Crystalline Conflict Season 22 (started with Patch 7.58) both run until Patch 8.0 maintenance; no Patch 7.59 date is announced yet. Heavensturn is expected Dec 31 – mid-January. FFXIV: Evercold enters early access Feb 19 and launches Feb 23, 2027 — Series 12 ends Feb 17, 2027.",
           "type": "tip"
         }
       ],
