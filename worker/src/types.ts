@@ -17,6 +17,8 @@ export interface Session {
 
 /** Row shape returned from tracker_saves queries */
 export interface CharacterRow {
+  snapshot?: string | null;
+  synced_at?: number | null;
   id: number;
   lodestone_id: string;
   character_name: string;

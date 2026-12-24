@@ -37,8 +37,8 @@ export async function getCharacters(env: Env, userId: number): Promise<Character
     `SELECT id, lodestone_id, character_name, character_world, label,
             portrait_url, avatar_url, data, updated_at,
             lodestone_title, lodestone_fc, lodestone_class,
-            lodestone_class_level, lodestone_classes
-     FROM tracker_saves
+            lodestone_class_level, lodestone_classes, snapshot, synced_at
+     FROM tracker_saves LEFT JOIN plugin_links ON save_id=tracker_saves.id
      WHERE user_id = ?
      ORDER BY updated_at DESC`
   ).bind(userId).all<CharacterRow>();

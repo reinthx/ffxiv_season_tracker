@@ -270,6 +270,7 @@ function renderShopGrid() {
       ${imgTag}
       <div style="flex:1;min-width:0;">
         <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.name}</div>
+        ${moogleSnapshot()?.plugin.moogle.owned?.includes(item.id) ? '<div style="font-size:11px;color:var(--green)">Unlocked in game</div>' : ''}
         <div style="display:flex;gap:6px;align-items:center;margin-top:2px;">
           <span class="badge ${catBadge}" style="font-size:9px;">${catLabel}</span>
         </div>
@@ -318,6 +319,15 @@ function renderTomesPortraitBg() {
 }
 
 function renderSummary() {
+  const linked = moogleSnapshot();
+  const note = document.getElementById('plugin-balance');
+  const updated = linked?.syncedAt ? new Date(linked.syncedAt * 1000).toLocaleString() : '';
+  note.hidden = !linked;
+  document.getElementById('manual-balance').style.display = linked ? 'none' : 'flex';
+  const tokens = linked?.plugin.moogle.tokens;
+  const held = Number.isInteger(tokens) ? ` · ${tokens} Uolon Horn Tokens held` : '';
+  note.textContent = `Plugin balance${updated ? ' · ' + updated : ''}${held}. Runs and checklist edits won't change your balance.`;
+  setText('w-tome-action', linked ? 'Plugin balance →' : '⚡ Update tomes →');
   const total     = wishlistTotalCost();
   const remaining = wishlistRemainingCost();
   const purchased = EVENT?.shop.filter(i => {
@@ -337,7 +347,8 @@ function renderSummary() {
 function _renderSummaryPanel(pfx, total, remaining, purchased, projected, afterChall, weeksLeft) {
   setText(`${pfx}-tomes-current`,   TOMES);
   setText(`${pfx}-tomes-needed`,    total || '—');
-  setText(`${pfx}-tomes-remaining`, remaining > 0 ? remaining : (total > 0 ? '✓ Done!' : '—'));
+  const deficit = Math.max(0,remaining - TOMES);
+  setText(`${pfx}-tomes-remaining`, deficit || (remaining > 0 ? 'Covered' : total > 0 ? '✓ Done!' : '—'));
   setText(`${pfx}-items-purchased`, purchased);
 
   const projEl = document.getElementById(`${pfx}-projections`);
@@ -373,7 +384,11 @@ function _renderSummaryPanel(pfx, total, remaining, purchased, projected, afterC
   const tokEl = document.getElementById(`${pfx}-token-status`);
   if (tokEl) {
     const need = tokenNeeded(), have = tokenEarned(), avail = tokenAvailable();
-    if (need > 0) {
+    if (Number.isInteger(moogleSnapshot()?.plugin.moogle.tokens)) {
+      tokEl.style.display = 'block';
+      tokEl.textContent = `Uolon Horn Tokens held · ${have}` + (need ? ` / ${need} required` : '');
+      tokEl.style.color = need > have ? 'var(--purple)' : 'var(--green)';
+    } else if (need > 0) {
       tokEl.style.display = 'block';
       const short = Math.max(0, need - have);
       const attainable = have + avail >= need;
@@ -402,7 +417,7 @@ function renderActiveChallengesWidget() {
   const currentWeek = weekDefs.find(wd => today >= wd.start && today <= wd.end);
   if (currentWeek) {
     weeklies
-      .filter(ch => ch.week === currentWeek.week && !CHALLENGES[ch.id])
+      .filter(ch => ch.week === currentWeek.week && !challengeDone(ch.id))
       .forEach(ch => rows.push({ ch, label: `Wk${currentWeek.week}` }));
   }
 
@@ -411,7 +426,7 @@ function renderActiveChallengesWidget() {
   for (const type of ['minimog', 'ultimog']) {
     (EVENT.challenges[type] || [])
       .filter(ch => {
-        if (CHALLENGES[ch.id]) return false;
+        if (challengeDone(ch.id)) return false;
         if (ch.week) {
           const wd = weekDefs.find(w => w.week === ch.week);
           if (!wd || today < wd.start || today > wd.end) return false;
@@ -546,6 +561,8 @@ function renderRouteOutput() {
 }
 
 function _challengeRow(ch, done, disabled) {
+  const state = bookState(ch.id);
+  if (state) done = disabled = true;
   const click = disabled ? '' : `onclick="toggleChallenge('${ch.id}')"`;
   return `
   <div ${click} style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;
@@ -555,6 +572,8 @@ function _challengeRow(ch, done, disabled) {
     <span style="font-size:16px;flex-shrink:0;">${done ? '✓' : '○'}</span>
     <div style="flex:1;">
       <div style="font-size:12px;font-weight:600;${done ? 'text-decoration:line-through;color:var(--text-muted);' : ''}">${ch.name}</div>
+      ${state ? `<div style="font-size:11px;color:var(--${state === 'claimed' ? 'green' : 'gold'})">Mogpendium · ${state === 'claimed' ? 'Claimed' : 'Complete, unclaimed'}</div>` : ''}
+      ${!done && moogleSnapshot()?.plugin.moogle.signals?.includes(ch.id) ? '<div style="font-size:11px;color:var(--gold)">Matching payout detected. Verify in the Mogpendium.</div>' : ''}
       ${ch.requirement != null ? `<div style="font-size:10px;color:var(--text-muted);">Requires: ${ch.requirement}</div>` : ''}
     </div>
     <div style="font-size:12px;font-weight:700;color:${done ? 'var(--green)' : 'var(--gold)'};">+${ch.bonus}${ch.tokens ? `<span style="font-size:10px;font-weight:600;color:var(--purple);margin-left:6px;white-space:nowrap;">+${ch.tokens} 🎟</span>` : ''}</div>
@@ -610,6 +629,7 @@ function renderChallenges() {
 
   // Weekly — week-grouped
   _renderWeekGrouped(EVENT.challenges['weekly'] || [], weekDefs, document.getElementById('challenges-weekly'));
+  document.getElementById('book-history').innerHTML = bookHistory();
 }
 
 function renderAnnouncements() {
@@ -649,6 +669,19 @@ function togglePastEvent(key) {
   const icon = document.getElementById(`past-icon-${key}`);
   if (body) body.style.display = _pastExpanded[key] ? 'block' : 'none';
   if (icon) icon.textContent   = _pastExpanded[key] ? '▼' : '▶';
+}
+
+function bookHistory() {
+  const ev = ALL_EVENTS.find(e => e.key === 'moogle-2026-astronomy-1');
+  if (!ev || !moogleSnapshot()?.plugin.moogle.book) return '';
+  const lines = [];
+  for (const [group,entries] of Object.entries(ev.challenges)) {
+    for (const ch of entries) {
+      const status = bookState('first_' + ch.id);
+      if (status) lines.push(`<div>${cap(group)}${ch.week ? ' · Week ' + ch.week : ''} — ${status === 'claimed' ? 'Claimed' : 'Complete, unclaimed'}</div>`);
+    }
+  }
+  return lines.length ? `<details class="card" style="margin-top:14px;font-size:12px;line-height:1.8"><summary style="cursor:pointer;color:var(--gold)">${ev.name} · ${lines.length} completed</summary>${lines.join('')}</details>` : '';
 }
 
 function renderPastEvents() {

@@ -694,7 +694,7 @@ async function artInitCloud() {
     if (!r.ok) return;
     _cloudUser = await r.json();
     if (typeof renderArtAuth === 'function') renderArtAuth();
-    artLoadCloudChars();
+    await artLoadCloudChars();
     artLoadFromCloudAll();
   } catch {}
 }
@@ -768,6 +768,7 @@ async function artFlushSave(expKey) {
 
 async function artLoadFromCloudAll() {
   if (!_cloudUser) return;
+  const character = ART_CHAR.lodestoneId;
   const keys = _artExpKey() ? [_artExpKey()] : ARTIFACTS.map(e => e.key);
   for (const k of keys) {
     if (_artViewingShare && k === _artShareExp) continue; // never clobber a share view
@@ -778,6 +779,7 @@ async function artLoadFromCloudAll() {
         credentials: 'same-origin',
         headers: ack?.updatedAt ? { 'If-Modified-Since': ack.updatedAt } : {},
       });
+      if (character !== ART_CHAR.lodestoneId) return;
       if (r.status === 304) continue;
       if (!r.ok) continue;
       const d = await r.json();
@@ -799,6 +801,13 @@ async function artLoadFromCloudAll() {
         _artLastFlushedHash[k] = _djb2(_stable(sel));
       }
     } catch {}
+  }
+  const expansion = 'shadowbringers-resistance';
+  const have = character && _cloudChars.find(c => c.lodestoneId === character)?.plugin?.have;
+  if (have && keys.includes(expansion) && !_artViewingShare && character === ART_CHAR.lodestoneId) {
+    const sel = _artSelFor(expansion);
+    Object.assign(sel.have, have);
+    artPersist(expansion);
   }
   if (typeof artRenderAll === 'function') artRenderAll();
 

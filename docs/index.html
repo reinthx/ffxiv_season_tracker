@@ -44,6 +44,16 @@
     </a>
   </div>
 
+  <details id="pairing" hidden style="margin:24px auto;max-width:520px;padding:16px;border:1px solid var(--border);border-radius:10px;">
+    <summary style="color:var(--gold);cursor:pointer">Dalamud plugin · Sync settings</summary>
+    <p>Choose a saved character. Creating a code replaces the current link. Paste it in /season → Sync within 10 minutes.</p>
+    <p id="pair-server"></p>
+    <select id="pair-character" aria-label="Character"></select>
+    <button id="pair-link">Create code</button>
+    <button id="pair-revoke">Revoke link</button>
+    <p id="pair-status" role="status" style="overflow-wrap:anywhere;user-select:all"></p>
+    <small>Linked values take priority when loading progress. Revoking deletes the plugin snapshot. Manual cloud saves remain.</small>
+  </details>
   <div id="site-version" style="display:none; text-align:center; margin-top:22px; font-size:10px; color:var(--text-muted); opacity:0.75;"></div>
 
 </div>
@@ -77,6 +87,36 @@
       if (!meResp.ok) throw new Error();
       const user  = await meResp.json();
       const chars = charsResp.ok ? await charsResp.json() : [];
+      const select = document.getElementById('pair-character');
+      const output = document.getElementById('pair-status');
+      document.getElementById('pair-server').textContent = location.hostname === 'ffxiv.reinth.win'
+        ? 'Turn off Local test server in Sync before entering this code. Check that the plugin shows https://ffxiv.reinth.win.'
+        : 'Check that the server shown in Sync matches ' + location.origin + ' before entering this code.';
+      for (const c of chars) {
+        if (!/^\d+$/.test(c.lodestoneId) || !c.characterWorld) continue;
+        const last = c.syncedAt ? ' · ' + new Date(c.syncedAt * 1000).toLocaleString() : '';
+        select.add(new Option(c.characterName + ' @ ' + c.characterWorld + last, c.lodestoneId));
+      }
+      document.getElementById('pairing').hidden = !select.length;
+      select.onchange = () => output.textContent = '';
+      for (const action of ['link','revoke']) {
+        document.getElementById('pair-' + action).onclick = async () => {
+          const id = select.value;
+          if (action === 'revoke' && !confirm('Disconnect this character and delete its plugin snapshot?')) return;
+          const controls = [select,document.getElementById('pair-link'),document.getElementById('pair-revoke')];
+          for (const control of controls) control.disabled = true;
+          output.textContent = 'Working…';
+          try {
+            const response = await fetch('/api/plugin/' + action, {
+              method: 'POST', headers: { 'Content-Type':'application/json' }, body: JSON.stringify({ id })
+            });
+            if (!response.ok) throw new Error();
+            const result = await response.json();
+            if (id === select.value) output.textContent = result.code || 'Link revoked.';
+          } catch { output.textContent = 'Could not update link. Check your login and try again.'; }
+          finally { for (const control of controls) control.disabled = false; }
+        };
+      }
 
       const avatarSrc = user.avatar
         ? `https://cdn.discordapp.com/avatars/${user.discordId}/${user.avatar}.png?size=64`

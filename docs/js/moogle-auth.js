@@ -8,13 +8,12 @@ async function initCloudAuth() {
     if (!resp.ok) { renderAuthUI(null); return; }
     _cloudUser = await resp.json();
     renderAuthUI(_cloudUser);
-    syncCloudCharacters(); // fire-and-forget — don't block init on character sync
+    await syncCloudCharacters();
     if (location.search.includes('auth=success')) {
       history.replaceState(null, '', location.pathname + location.hash);
-      saveToCloud();
-    } else {
-      loadFromCloud();
+      if (!_cloudChars.some(c => c.lodestoneId === CHAR.lodestoneId && c.plugin)) saveToCloud();
     }
+    await loadFromCloud();
   } catch { renderAuthUI(null); }
 }
 
@@ -79,7 +78,18 @@ async function syncCloudCharacters() {
   } catch {}
 }
 
+let quantityTimer;
+function queueQuantitySave() {
+  if (!_cloudUser || !EVENT || !CHAR.lodestoneId) return;
+  clearTimeout(quantityTimer);
+  const character = CHAR.lodestoneId, event = EVENT.key;
+  quantityTimer = setTimeout(() => {
+    if (character === CHAR.lodestoneId && event === EVENT?.key) saveToCloud();
+  }, 750);
+}
+
 async function saveToCloud() {
+  clearTimeout(quantityTimer);
   if (!_cloudUser || !EVENT || !CHAR.lodestoneId) return;
   try {
     await fetch('/api/moogle/' + encodeURIComponent(EVENT.key), {
@@ -108,28 +118,64 @@ function filterChallenges(type) {
 
 async function loadFromCloud() {
   if (!_cloudUser || !EVENT) return;
+  const character = CHAR.lodestoneId;
+  const balance = moogleSnapshot()?.plugin.moogle;
+  try { TOME_HISTORY = JSON.parse(localStorage.getItem(tomeHistoryKey()) || '[]'); } catch { TOME_HISTORY = []; }
   try {
     const charParam = CHAR.lodestoneId ? '?character=' + encodeURIComponent(CHAR.lodestoneId) : '';
     const resp = await fetch('/api/moogle/' + encodeURIComponent(EVENT.key) + charParam, { credentials: 'same-origin' });
     if (!resp.ok) return; // 404 = no cloud save yet, keep local state
     const data = await resp.json();
+    if (character !== CHAR.lodestoneId) return;
     const cloudWishlist = JSON.parse(data.wishlist || '{}');
     // Only load cloud state if it appears to have data
-    if (Object.keys(cloudWishlist).length > 0 || data.tomesCurrent > 0) {
+    if (balance || Object.keys(cloudWishlist).length > 0 || data.tomesCurrent > 0) {
       WISHLIST = cloudWishlist;
-      TOMES    = data.tomesCurrent || 0;
+      TOMES    = balance?.tomes ?? data.tomesCurrent ?? 0;
       const weekly   = JSON.parse(data.weeklyObjectives   || '{}');
       const standard = JSON.parse(data.standardObjectives || '{}');
       const minimog  = JSON.parse(data.minimogChallenges  || '{}');
       const ultimog  = JSON.parse(data.ultimogChallenges  || '{}');
       CHALLENGES = { ...weekly, ...standard, ...minimog, ...ultimog };
-      persist();
-      const tomesInput = document.getElementById('inp-tomes');
-      if (tomesInput) tomesInput.value = TOMES;
-      renderAll();
+      if (!balance) {
+        persist();
+        const tomesInput = document.getElementById('inp-tomes');
+        if (tomesInput) tomesInput.value = TOMES;
+        renderAll();
+      }
       showToast('Cloud save loaded.');
     }
-  } catch {}
+  } catch {} finally {
+    if (character === CHAR.lodestoneId && balance) applyPluginBalance();
+  }
+}
+
+async function refreshPluginBalance() {
+  const row = moogleSnapshot();
+  if (!row) return;
+  try {
+    const response = await fetch('/api/characters');
+    if (!response.ok) return;
+    const rows = await response.json();
+    if (row !== moogleSnapshot()) return;
+    _cloudChars = rows;
+    if (moogleSnapshot()) applyPluginBalance();
+    else renderAll();
+  } catch {} // Keep the last known balance offline.
+}
+
+function applyPluginBalance() {
+  const balance = moogleSnapshot()?.plugin.moogle;
+  if (!balance) return;
+  TOMES = balance.tomes;
+  const last = TOME_HISTORY.at(-1);
+  if (!last || last.balance !== TOMES)
+    recordTomeHistory(last ? TOMES - last.balance : 0, 'Plugin balance');
+  persist();
+  const input = document.getElementById('inp-tomes');
+  if (input) input.value = TOMES;
+  renderAll();
+  renderRouteOutput();
 }
 
 function toggleProfileMenu() {
@@ -213,6 +259,8 @@ function renderMoogleCharSwitcher() {
 async function handleLogout() {
   try { await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch {}
   _cloudUser = null;
+  _cloudChars = [];
+  renderSummary();
   renderAuthUI(null);
   showToast('Logged out.');
 }

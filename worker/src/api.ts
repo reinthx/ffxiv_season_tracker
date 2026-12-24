@@ -1,5 +1,6 @@
 import type { Env, PutCharacterBody, PutMoogleBody, PutCollectCacheBody, PutArtifactBody } from './types';
 import { getSession } from './session';
+import { pluginApi } from './plugin';
 import { handleLodestoneProxy } from './lodestone';
 import { getCharacters, getCharacter, putCharacter, patchCharacterLabel, deleteCharacter, getMoogleProgress, putMoogleProgress, getCollectCache, putCollectCache, getArtifactProgress, putArtifactProgress, countCharacters, MAX_CHARACTERS_PER_USER } from './db';
 import { jsonResponse, errorResponse, requireAuth, readBodyCapped, isValidImageUrl } from './utils';
@@ -8,6 +9,11 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
   const url      = new URL(request.url);
   const pathname = url.pathname;
   const method   = request.method;
+  if (pathname.startsWith('/api/plugin/')) {
+    const response = await pluginApi(request,env);
+    response.headers.set('Cache-Control','private, no-store');
+    return response;
+  }
 
   // GET /api/lodestone?url=... — PUBLIC Lodestone fetch proxy (no login required;
   // character search must work for logged-out users). Host-allowlisted + cached.
@@ -34,6 +40,8 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
   if (pathname === '/api/characters' && method === 'GET') {
     const rows = await getCharacters(env, s.userId);
     return jsonResponse(rows.map(r => ({
+      plugin: r.snapshot ? JSON.parse(r.snapshot) : undefined,
+      syncedAt: r.synced_at,
       lodestoneId:         r.lodestone_id,
       characterName:       r.character_name,
       characterWorld:      r.character_world,

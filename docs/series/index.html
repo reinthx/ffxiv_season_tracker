@@ -75,7 +75,10 @@
     <div style="position:relative; z-index:1;">
     <div class="card-header-row">
       <div class="section-title">Your Progress</div>
+      <button id="refresh-plugin" type="button" class="btn btn-ghost" style="display:none;font-size:11px" onclick="refreshSeriesPlugin()">Refresh plugin data</button>
     </div>
+    <div id="series-plugin-status" hidden style="font-size:12px;color:var(--text-muted);margin-bottom:12px"></div>
+    <div id="series-plugin-options" hidden style="margin-bottom:12px"></div>
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:13px; margin-bottom:16px;">
       <div>
         <label class="field-label">Current Level</label>

@@ -95,6 +95,24 @@ const CATEGORY_META = {
 //  PERSISTENCE
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+function moogleSnapshot() {
+  if (!_cloudUser || !CHAR.lodestoneId || !EVENT) return null;
+  const row = _cloudChars.find(c => c.lodestoneId === CHAR.lodestoneId);
+  return row?.plugin?.moogle?.event === EVENT.key ? row : null;
+}
+
+function bookState(id) {
+  return moogleSnapshot()?.plugin.moogle.book?.[id];
+}
+
+function challengeDone(id) {
+  return !!(bookState(id) || CHALLENGES[id]);
+}
+
+function tomeHistoryKey() {
+  return STORAGE_KEYS.tomeHistory + ':' + EVENT.key + (moogleSnapshot() ? ':' + CHAR.lodestoneId : '');
+}
+
 function persist() {
   if (!EVENT) return;
   const key = EVENT.key;
@@ -102,7 +120,7 @@ function persist() {
     localStorage.setItem(STORAGE_KEYS.wishlist   + ':' + key, JSON.stringify(WISHLIST));
     localStorage.setItem(STORAGE_KEYS.tomes      + ':' + key, String(TOMES));
     localStorage.setItem(STORAGE_KEYS.challenges + ':' + key, JSON.stringify(CHALLENGES));
-    localStorage.setItem(STORAGE_KEYS.tomeHistory + ':' + key, JSON.stringify(TOME_HISTORY.slice(-90)));
+    localStorage.setItem(tomeHistoryKey(), JSON.stringify(TOME_HISTORY.slice(-90)));
   } catch {}
 }
 
@@ -115,7 +133,7 @@ function loadPersisted() {
     TOMES    = parseInt(localStorage.getItem(STORAGE_KEYS.tomes + ':' + key) || '0') || 0;
     const ch = localStorage.getItem(STORAGE_KEYS.challenges + ':' + key);
     CHALLENGES = ch ? JSON.parse(ch) : {};
-    const th = localStorage.getItem(STORAGE_KEYS.tomeHistory + ':' + key);
+    const th = localStorage.getItem(tomeHistoryKey());
     TOME_HISTORY = th ? JSON.parse(th) : [];
   } catch {}
 }
@@ -208,7 +226,7 @@ function markPurchased(id) {
     WISHLIST[id].state = 'purchased';
     if (item?.unique) {
       WISHLIST[id].qtyPurchased = 1;
-      recordTomeHistory(-item.cost, `Purchased: ${item.name}`);
+      if (!moogleSnapshot()) recordTomeHistory(-item.cost, `Purchased: ${item.name}`);
     }
   }
   persist(); saveToCloud(); renderShopGrid(); renderSummary(); renderRouteOutput();
@@ -224,8 +242,14 @@ function adjustItemQty(id, delta) {
   const item = EVENT.shop.find(i => i.id === id);
   if (!item || item.unique) return;
   if (!WISHLIST[id]) WISHLIST[id] = { state: 'wished', qty: 1, qtyPurchased: 0 };
-  WISHLIST[id].qty = Math.max(1, (WISHLIST[id].qty || 1) + delta);
+  const entry = WISHLIST[id];
+  const next = Math.max(1, entry.qtyPurchased || 0, (entry.qty || 1) + delta);
+  if (next === entry.qty) return;
+  entry.qty = next;
+  if (entry.state === 'purchased' || entry.state === 'wished')
+    entry.state = entry.qtyPurchased >= next ? 'purchased' : 'wished';
   persist();
+  queueQuantitySave();
   renderShopGrid();
   renderSummary();
   renderRouteOutput();
@@ -238,11 +262,13 @@ function adjustQtyPurchased(id, delta) {
   const maxPurchased = WISHLIST[id].qty || 1;
   const prev = WISHLIST[id].qtyPurchased || 0;
   const next = Math.max(0, Math.min(maxPurchased, prev + delta));
+  if (next === prev) return;
   WISHLIST[id].qtyPurchased = next;
-  if (delta > 0) recordTomeHistory(-item.cost, `Purchased: ${item.name}`);
+  if (delta > 0 && !moogleSnapshot()) recordTomeHistory(-item.cost, `Purchased: ${item.name}`);
   if (next >= maxPurchased) WISHLIST[id].state = 'purchased';
-  else if (next > 0)        WISHLIST[id].state = 'wished';
+  else WISHLIST[id].state = 'wished';
   persist();
+  queueQuantitySave();
   renderShopGrid();
   renderSummary();
   renderRouteOutput();
@@ -284,7 +310,7 @@ function projectedChallengeEarnings() {
   let total = 0;
   for (const [type, challenges] of Object.entries(EVENT.challenges)) {
     for (const ch of (challenges || [])) {
-      if (CHALLENGES[ch.id]) continue; // already done
+      if (challengeDone(ch.id)) continue;
       if (type === 'weekly') {
         // Weekly must be done in its own week: only the live week counts.
         if (!ch.week || !liveWeeks.has(ch.week)) continue;
@@ -306,10 +332,12 @@ function projectedChallengeEarnings() {
 // simply yield 0 everywhere below.
 function tokenEarned() {
   if (!EVENT) return 0;
+  const tokens = moogleSnapshot()?.plugin.moogle.tokens;
+  if (Number.isInteger(tokens)) return tokens;
   let t = 0;
   for (const challenges of Object.values(EVENT.challenges || {})) {
     for (const ch of (challenges || [])) {
-      if (CHALLENGES[ch.id]) t += ch.tokens || 0;
+      if (bookState(ch.id) === 'claimed' || (!bookState(ch.id) && CHALLENGES[ch.id])) t += ch.tokens || 0;
     }
   }
   return t;
@@ -337,7 +365,7 @@ function tokenAvailable() {
   let total = 0;
   for (const challenges of Object.values(EVENT.challenges || {})) {
     for (const ch of (challenges || [])) {
-      if (CHALLENGES[ch.id]) continue;
+      if (bookState(ch.id) !== 'complete' && challengeDone(ch.id)) continue;
       if (ch.week) {
         const wd = weekDefs.find(w => w.week === ch.week);
         if (wd && today > wd.end) continue;
@@ -359,6 +387,7 @@ function weeksRemainingInEvent() {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 function applyTomes() {
+  if (moogleSnapshot()) return;
   const val = parseInt(document.getElementById('inp-tomes')?.value || '0') || 0;
   const prev = TOMES;
   TOMES = Math.max(0, val);
@@ -375,6 +404,7 @@ function addRunTomes(dutyId, count = 1) {
   const duty = EVENT?.duties.find(d => d.id === dutyId);
   if (!duty) return;
   SESSION_RUNS[dutyId] = (SESSION_RUNS[dutyId] || 0) + count;
+  if (moogleSnapshot()) return renderRunCounters();
   const gained = parseTomesNum(duty.tomes) * count;
   TOMES += gained;
   document.getElementById('inp-tomes').value = TOMES;
@@ -391,6 +421,7 @@ function removeRunTomes(dutyId) {
   const duty = EVENT?.duties.find(d => d.id === dutyId);
   if (!duty || !SESSION_RUNS[dutyId]) return;
   SESSION_RUNS[dutyId] = Math.max(0, SESSION_RUNS[dutyId] - 1);
+  if (moogleSnapshot()) return renderRunCounters();
   const lost = parseTomesNum(duty.tomes);
   TOMES = Math.max(0, TOMES - lost);
   document.getElementById('inp-tomes').value = TOMES;
@@ -427,9 +458,10 @@ function recordTomeHistory(delta, reason) {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 function toggleChallenge(id) {
+  if (bookState(id)) return;
   CHALLENGES[id] = !CHALLENGES[id];
   const ch = findChallenge(id);
-  if (ch) {
+  if (ch && !moogleSnapshot()) {
     const gained = CHALLENGES[id] ? ch.bonus : -ch.bonus;
     TOMES = Math.max(0, TOMES + gained);
     document.getElementById('inp-tomes').value = TOMES;
@@ -441,7 +473,8 @@ function toggleChallenge(id) {
   renderSummary();
   renderRouteOutput();
   renderTomeHistory();
-  showToast(CHALLENGES[id] ? `+${ch?.bonus || 0} tomes from challenge!` : 'Challenge unmarked.');
+  showToast(moogleSnapshot() ? 'Checklist saved locally. Balance follows the plugin.' :
+    CHALLENGES[id] ? `+${ch?.bonus || 0} tomes from challenge!` : 'Challenge unmarked.');
 }
 
 function findChallenge(id) {
@@ -463,7 +496,10 @@ window.addEventListener('load', async () => {
   loadTheme();
   loadCharData();
   buildWorldSelect('mog-char-world');
-  await Promise.all([loadData(), initCloudAuth()]);
+  await loadData();
+  loadPersisted();
+  await initCloudAuth();
+  checkPluginOnReturn(moogleSnapshot, refreshPluginBalance);
 
   document.getElementById('main-content').style.display = 'block';
 

@@ -178,8 +178,16 @@ function clearCharExt() {
 
 // XP history (sparkline)
 const XP_HIST_KEY = 'ffxiv-xp-history';
-function loadXPHist() { try { return JSON.parse(localStorage.getItem(XP_HIST_KEY) || '[]'); } catch { return []; } }
-function saveXPHist(h) { try { localStorage.setItem(XP_HIST_KEY, JSON.stringify(h)); } catch {} }
+function seriesSnapshot() {
+  if (_viewingShare || !_cloudUser || !S.charLodestoneId) return null;
+  const row = _cloudChars.find(c => c.lodestoneId === S.charLodestoneId);
+  return row?.plugin?.pvp?.series === CURRENT_SERIES.num ? row : null;
+}
+function xpHistoryKey() {
+  return seriesSnapshot() ? XP_HIST_KEY + ':' + S.charLodestoneId + ':' + CURRENT_SERIES.num : XP_HIST_KEY;
+}
+function loadXPHist() { try { return JSON.parse(localStorage.getItem(xpHistoryKey()) || '[]'); } catch { return []; } }
+function saveXPHist(h) { try { localStorage.setItem(xpHistoryKey(), JSON.stringify(h)); } catch {} }
 function recordXPHist() {
   const hist   = loadXPHist();
   const today  = new Date().toISOString().split('T')[0];
@@ -271,6 +279,15 @@ function render() {
 function _renderImmediate() {
   _renderTimer = null;
   const st = computeStats();
+  const linked = seriesSnapshot();
+  const note = document.getElementById('series-plugin-status');
+  note.hidden = !linked;
+  if (linked) {
+    const when = linked.syncedAt ? ' · ' + new Date(linked.syncedAt * 1000).toLocaleString() : '';
+    note.textContent = 'Plugin progress' + when + ' · Rewards claimed through level ' + linked.plugin.pvp.claimed;
+  }
+  document.getElementById('inp-level').readOnly = !!linked;
+  document.getElementById('inp-xp').readOnly = !!linked;
 
   // Series banner
   setText('banner-elapsed', st.elapsed);
@@ -350,11 +367,14 @@ function renderUpcoming(st) {
 
 function renderRewards(st) {
   renderMilestoneCounter();
+  const linked = seriesSnapshot()?.plugin.pvp;
   const grid   = document.getElementById('rewards-grid');
   const totalXP = xpToStartLevel(S.level) + S.xp;
   const nextLv  = REWARDS.find(r => r.level > S.level)?.level;
   grid.innerHTML = REWARDS.map(r => {
     const completed = r.level <= S.level;
+    const earned = linked && r.level > 1 && r.level <= linked.level;
+    const claim = earned ? (r.level <= linked.claimed ? 'Claimed' : 'Ready to claim') : '';
     const isGoal    = r.level === S.goal;
     const isNext    = r.level === nextLv;
     const xpNeed    = Math.max(0, xpToStartLevel(r.level) - totalXP);
@@ -364,7 +384,7 @@ function renderRewards(st) {
       ? `<img src="${r.imgUrl}" alt="${r.name}" class="reward-img" onerror="this.style.display='none';this.nextElementSibling.style.display='block'"><span class="reward-emoji" style="display:none;">${r.icon}</span>`
       : `<span class="reward-emoji">${r.icon}</span>`;
     return `<div class="reward-card tip-wrap ${completed ? 'completed' : 'locked'} ${isGoal ? 'is-goal' : ''} ${isNext ? 'is-next' : ''} ${r.milestone ? 'is-special' : ''}" ${r.milestone ? `onclick="openModal(${r.level})"` : ''}>
-      <span class="reward-check">✓</span>
+      <span class="reward-check">${claim === 'Ready to claim' ? '!' : '✓'}</span>
       <div style="padding:8px 0 6px;background:${m.iconBg};border-radius:6px;margin-bottom:6px;">${imgOrEmoji}</div>
       <div style="font-size:11px;font-weight:700;color:var(--gold);margin-bottom:4px;">LV.${r.level}</div>
       ${badgeHTML(r.type)}
@@ -375,7 +395,7 @@ function renderRewards(st) {
         <div style="font-weight:600;margin-bottom:4px;">${r.name}</div>
         <div style="color:var(--text-muted);font-size:11px;line-height:1.5;margin-bottom:6px;">${r.desc.slice(0,100)}${r.desc.length>100?'…':''}</div>
         ${badgeHTML(r.type)}
-        <div style="margin-top:7px;font-size:11px;color:${completed ? 'var(--green)' : 'var(--text-muted)'};">${completed ? '✓ Unlocked' : `${fmt(xpNeed)} XP needed`}</div>
+        <div style="margin-top:7px;font-size:11px;color:${completed ? 'var(--green)' : 'var(--text-muted)'};">${claim || (completed ? '✓ Unlocked' : `${fmt(xpNeed)} XP needed`)}</div>
       </div>
     </div>`;
   }).join('');
@@ -435,12 +455,14 @@ function renderMilestoneCounter() {
   const milestones = REWARDS.filter(r => r.milestone);
   if (!milestones.length) { el.style.display = 'none'; return; }
   const unlocked = milestones.filter(r => r.level <= S.level).length;
+  const linked = seriesSnapshot();
+  const ready = linked ? milestones.filter(r => r.level <= linked.plugin.pvp.level && r.level > linked.plugin.pvp.claimed).length : 0;
   const total    = milestones.length;
   const pct      = Math.round((unlocked / total) * 100);
   el.style.display = 'block';
   el.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-      <span style="font-size:11px;color:var(--text-muted);letter-spacing:0.04em;">Milestones Unlocked</span>
+      <span style="font-size:11px;color:var(--text-muted);letter-spacing:0.04em;">Milestones Unlocked${linked ? ' · ' + ready + ' ready to claim' : ''}</span>
       <span style="font-size:12px;font-weight:700;color:var(--gold);">${unlocked} / ${total}</span>
     </div>
     <div class="progress-track" style="height:5px;margin-bottom:0;">
@@ -454,7 +476,7 @@ function renderSparkline() {
   if (!wrap) return;
   const hist = loadXPHist();
   if (hist.length < 2) { wrap.style.display = 'none'; return; }
-  const sparkKey = hist.length + '|' + hist[hist.length-1].date + '|' + hist[hist.length-1].totalXP + '|' + S.goal;
+  const sparkKey = xpHistoryKey() + '|' + hist.length + '|' + hist[hist.length-1].date + '|' + hist[hist.length-1].totalXP + '|' + S.goal;
   if (sparkKey === _sparklineLastKey) return;
   _sparklineLastKey = sparkKey;
   wrap.style.display = 'block';
@@ -1236,7 +1258,7 @@ function clearCharacter() {
   if (wCustom) wCustom.value = '';
   const lookupResult = document.getElementById('char-lookup-result');
   if (lookupResult) lookupResult.innerHTML = '';
-  persist(); renderCharDisplay(); renderPortraitBg();
+  persist(); render(); renderPortraitBg(); renderCharSwitcher();
 }
 
 function renderCharDisplay() {
@@ -1832,7 +1854,7 @@ window.addEventListener('load', async () => {
   let _localRaw = null;
   try { _localRaw = localStorage.getItem('ffxiv-tracker'); } catch {}
   const _localState = _localRaw ? decodeS(_localRaw) : null;
-  _viewingShare = !!(_hashState && _localState && new URLSearchParams(_initHash).has('sh'));
+  _viewingShare = !!(_hashState && new URLSearchParams(_initHash).has('sh'));
   if (_viewingShare) {
     try {
       const sdParam = new URLSearchParams(_initHash).get('sd');
@@ -1874,8 +1896,10 @@ window.addEventListener('load', async () => {
     }
   }
 
-  await Promise.all([loadData(), initCloudAuth()]);
+  await loadData();
   checkSeriesTransition();
+  await initCloudAuth();
+  checkPluginOnReturn(() => _cloudUser && !_viewingShare && _cloudChars.length, () => syncCloudCharacters(true));
   checkPatchEndExpiry();
   render();
 
@@ -1922,24 +1946,78 @@ async function initCloudAuth() {
     if (!resp.ok) { renderAuthUI(null); return; }
     _cloudUser = await resp.json();
     renderAuthUI(_cloudUser);
-    await syncCloudCharacters();
+    await syncCloudCharacters(true);
     // If returning from a successful login redirect, clear the query param and save immediately
     if (location.search.includes('auth=success')) {
       history.replaceState(null, '', location.pathname + location.hash);
-      if (S.charName) saveToCloud();
+      if (S.charName && !_viewingShare && !seriesSnapshot()) saveToCloud();
     }
   } catch {
     renderAuthUI(null); // offline or non-Worker deploy
   }
 }
 
-async function syncCloudCharacters() {
+async function refreshSeriesPlugin() {
+  const button = document.getElementById('refresh-plugin');
+  button.disabled = true;
+  const ok = await syncCloudCharacters(true);
+  button.disabled = false;
+  showToast(!ok ? 'Could not reach your saves.' : seriesSnapshot()
+    ? 'Showing the latest uploaded progress.' : 'No current Series snapshot selected.');
+}
+
+function renderPluginOptions() {
+  const options = document.getElementById('series-plugin-options');
+  options.replaceChildren();
+  options.hidden = true;
+  const visible = _cloudUser && !_viewingShare && _cloudChars.length;
+  document.getElementById('refresh-plugin').style.display = visible ? 'inline-flex' : 'none';
+  if (!visible || seriesSnapshot()) return;
+  for (const char of _cloudChars.filter(c => c.plugin?.pvp?.series === CURRENT_SERIES.num)) {
+    const button = document.createElement('button');
+    button.className = 'btn btn-ghost';
+    button.textContent = 'Load plugin progress · ' + char.characterName + ' @ ' + char.characterWorld;
+    button.onclick = () => loadCloudCharacter(char.lodestoneId);
+    options.append(button);
+    options.hidden = false;
+  }
+}
+
+async function syncCloudCharacters(selectIfEmpty = false) {
   try {
     const resp = await fetch('/api/characters', { credentials: 'same-origin' });
     if (!resp.ok) return;
-    _cloudChars = await resp.json();
+    const rows = await resp.json();
+    if (!_cloudUser) return;
+    _cloudChars = rows;
+    for (const char of _cloudChars) {
+      const p = char.plugin?.pvp;
+      if (!p || p.series !== CURRENT_SERIES.num) continue;
+      const data = new URLSearchParams(char.data);
+      data.set('cl',char.lodestoneId);
+      data.set('cn',char.characterName);
+      if (char.characterWorld) data.set('cw',char.characterWorld);
+      data.set('l', p.level);
+      data.set('x', p.xp);
+      char.data = data.toString();
+      if (!_viewingShare && char.lodestoneId === S.charLodestoneId) {
+        S.level = p.level;
+        S.xp = p.xp;
+        document.getElementById('inp-level').value = S.level;
+        document.getElementById('inp-xp').value = S.xp;
+        recordXPHist();
+        persist();
+        render();
+      }
+    }
+    const linked = rows.filter(c => c.plugin?.pvp?.series === CURRENT_SERIES.num);
+    if (selectIfEmpty && !_viewingShare && linked.length === 1 && !location.hash &&
+        !S.charLodestoneId && !S.charName && !S.userStart && S.level === 1 && S.xp === 0 && S.goal === 25) {
+      await loadCloudCharacter(linked[0].lodestoneId, true);
+    }
     renderCharSwitcher();
     // Enrich current character with any lodestone fields missing from local state.
+    if (!seriesSnapshot()) render();
     // Covers new-device loads where ffxiv-char-ext is empty but DB has the data.
     if (S.charLodestoneId) {
       const rec = _cloudChars.find(c => c.lodestoneId === S.charLodestoneId);
@@ -1954,7 +2032,8 @@ async function syncCloudCharacters() {
         if (changed) { saveCharExt(); renderCharDisplay(); renderPortraitBg(); }
       }
     }
-  } catch {}
+    return true;
+  } catch { return false; }
 }
 
 // Called after applyProgress() and applyLookupResult() — fire-and-forget.
@@ -1985,7 +2064,7 @@ async function saveToCloud() {
 }
 
 // Load a cloud character into the tracker (switches active character).
-async function loadCloudCharacter(lodestoneId) {
+async function loadCloudCharacter(lodestoneId, silent = false) {
   const char = _cloudChars.find(c => c.lodestoneId === lodestoneId);
   if (!char) return;
   const s = decodeS(char.data);
@@ -2001,17 +2080,18 @@ async function loadCloudCharacter(lodestoneId) {
   s.charClassLevel = char.lodestoneClassLevel || (extMatch ? ext.clsLv : null) || null;
   S = s;
   _viewingShare = false;
+  if (seriesSnapshot()) recordXPHist();
   document.getElementById('inp-level').value      = S.level;
   document.getElementById('inp-xp').value         = S.xp;
   document.getElementById('inp-goal').value        = S.goal;
   document.getElementById('inp-user-start').value = S.userStart || '';
   document.getElementById('inp-char-name').value  = S.charName  || '';
   syncWorldSelectFromState();
-  try { localStorage.setItem('ffxiv-tracker', encodeS(S)); } catch {}
+  persist();
   saveCharExt();
   render();
   renderCharSwitcher();
-  showToast('Loaded: ' + (char.label || char.characterName));
+  if (!silent) showToast('Loaded: ' + (char.label || char.characterName));
 }
 
 async function deleteCloudCharacter(lodestoneId) {
@@ -2052,6 +2132,7 @@ async function handleLogout() {
   _cloudChars = [];
   renderAuthUI(null);
   renderCharSwitcher();
+  render();
   showToast('Logged out.');
 }
 
@@ -2109,6 +2190,7 @@ function renderAuthUI(user) {
 }
 
 function renderCharSwitcher() {
+  renderPluginOptions();
   const el = document.getElementById('profile-char-list');
   if (!el) return;
   if (_cloudChars.length === 0) {

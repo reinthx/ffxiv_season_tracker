@@ -141,6 +141,18 @@ function cap(s)          { return s ? s.charAt(0).toUpperCase() + s.slice(1).rep
 function fmtDate(d)      { return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }); }
 function showToast(msg)  { const e = document.getElementById('toast'); if (!e) return; e.textContent = msg; e.classList.add('show'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), 2600); }
 
+// Only check on return to a linked tracker. No idle polling or cloud saves.
+function checkPluginOnReturn(snapshot, refresh) {
+  let next = Date.now() + 900000;
+  const check = () => {
+    if (document.hidden || Date.now() < next || !snapshot()) return;
+    next = Date.now() + 900000;
+    refresh();
+  };
+  window.addEventListener('focus', check);
+  document.addEventListener('visibilitychange', check);
+}
+
 // ── Build version stamp ─────────────────────────────────
 // scripts/build.js writes docs/data/version.json (gitignored) with the commit
 // the bundle was built from. Surface it so the live site can always be matched

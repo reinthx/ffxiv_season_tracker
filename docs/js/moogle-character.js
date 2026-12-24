@@ -153,7 +153,8 @@ function applyCharacter(name, world, lodestoneId, avatarUrl) {
   }
   saveCharData();
   renderCharDisplay();
-  saveToCloud();
+  if (_cloudChars.some(c => c.lodestoneId === lodestoneId)) loadFromCloud();
+  else saveToCloud();
   showToast(`Character set: ${name}`);
   const section = document.querySelector('.char-card-section');
   if (section) section.classList.remove('open');
@@ -163,6 +164,7 @@ function clearCharacter() {
   CHAR = { name: null, world: null, lodestoneId: null, avatarUrl: null };
   saveCharData();
   renderCharDisplay();
+  renderSummary();
 }
 
 function renderCharDisplay() {

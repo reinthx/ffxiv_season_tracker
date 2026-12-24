@@ -21,6 +21,11 @@ async function build() {
   writeVersion();
   // Copy docs/ to dist/
   cpSync('docs', 'dist', { recursive: true, force: true });
+  for (const file of readdirSync('dist', { recursive: true })) {
+    if (/(^|[\\/])plugin([\\/]|$)|\.(cs|csproj|slnx?|dll|exe|pdb|nupkg)$/i.test(file)) {
+      throw new Error('Plugin files must stay outside the site: ' + file);
+    }
+  }
   console.log('Copied docs/ -> dist/');
 
   // Minify all JS files in dist/js/
