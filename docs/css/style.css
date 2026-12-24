@@ -631,6 +631,12 @@ select option, select optgroup { background: var(--input-bg); color: var(--input
 /* ── Page layout ─────────────────────────────────────── */
 .page-wrap    { max-width: 1120px; margin: 0 auto; padding: 32px 16px 64px; }
 .page-header  { text-align: center; margin-bottom: 20px; position: relative; }
+.aetherlog-cover { display: block; margin: 0 auto 12px; }
+.aetherlog-home { display: inline-flex; gap: 8px; align-items: center; color: var(--gold); text-decoration: none; }
+.aetherlog-home:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 740px) {
+  .page-header .page-eyebrow { padding-top: 48px; }
+}
 .page-eyebrow { font-size: 0.72rem; letter-spacing: 0.15em; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; padding-top: 4px; }
 
 /* ── Section title modifiers ─────────────────────────── */

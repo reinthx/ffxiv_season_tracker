@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FFXIV Trackers</title>
+  <title>Aetherlog · FFXIV Progress Trackers</title>
+  <link rel="icon" href="/aetherlog.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
@@ -17,9 +18,9 @@
       <div id="discord-auth-widget"></div>
     </div>
     <div id="header-theme-controls" style="position:absolute; top:0; right:0; z-index:10; display:flex; align-items:center; gap:8px;"></div>
-    <div class="page-eyebrow">Final Fantasy XIV</div>
-    <h1 class="font-cinzel" style="font-size:clamp(2rem,6vw,3.2rem); color:var(--gold); margin-bottom:10px; line-height:1.1;">FFXIV Trackers</h1>
-    <p style="color:var(--text-muted); font-size:0.85rem; max-width:440px; margin:0 auto;">Community tools for tracking your progress in Eorzea.</p>
+    <div class="page-eyebrow"><img class="aetherlog-cover" src="/aetherlog.svg" alt="" width="72" height="72">Final Fantasy XIV</div>
+    <h1 class="font-cinzel" style="font-size:clamp(2rem,6vw,3.2rem); color:var(--gold); margin-bottom:10px; line-height:1.1;">Aetherlog</h1>
+    <p style="color:var(--text-muted); font-size:0.85rem; max-width:440px; margin:0 auto;">Your adventures, accounted for.</p>
   </header>
 
   <div class="divider-rune">✦</div>
@@ -46,7 +47,7 @@
 
   <details id="pairing" hidden style="margin:24px auto;max-width:520px;padding:16px;border:1px solid var(--border);border-radius:10px;">
     <summary style="color:var(--gold);cursor:pointer">Dalamud plugin · Sync settings</summary>
-    <p>Choose a saved character. Creating a code replaces the current link. Paste it in /season → Sync within 10 minutes.</p>
+    <p>Choose a saved character. Creating a code replaces the current link. Paste it in Aetherlog under /aetherlog → Sync within 10 minutes. Older builds use /season → Sync.</p>
     <p id="pair-server"></p>
     <select id="pair-character" aria-label="Character"></select>
     <button id="pair-link">Create code</button>

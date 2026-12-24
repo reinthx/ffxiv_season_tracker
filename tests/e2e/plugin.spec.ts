@@ -84,10 +84,11 @@ test('pair once, isolate characters, suppress writes, preserve missing sources, 
       run: () => ({meta: query.run(...args)}),
     }) };
   } } } as any;
-  const call = (action: string, body?: object, token?: string) => handleApi(new Request(
+  const call = (action: string, body?: object, token?: string, base?:string) => handleApi(new Request(
     'https://test.local/api/' + action, {
       method: body ? 'POST' : 'GET', body: JSON.stringify(body),
-      headers: token ? {Authorization:'Bearer ' + token} : {Cookie:'__session=test', Origin:'https://test.local'},
+      headers: token ? {Authorization:'Bearer ' + token,...(base ? {'X-Base-Revision':base} : {})} :
+        {Cookie:'__session=test', Origin:'https://test.local'},
     }),env);
   const identity = { name:'Test Player',world:'Alpha' };
   expect((await call('plugin/link',{id:'456'})).status).toBe(400);
@@ -113,9 +114,15 @@ test('pair once, isolate characters, suppress writes, preserve missing sources, 
   expect((await sync({...data,moogle:{event:'a',tomes:12,tokens:-1}})).status).toBe(400);
   expect((await sync({...data, name:'Other Player'})).status).toBe(401);
   expect((await sync({...data, have:{bad:1}})).status).toBe(400);
-  expect(await (await sync(data)).json()).toEqual({changed:true});
+  const firstUpload = await call('plugin/sync',data,token,'0');
+  expect(await firstUpload.json()).toEqual({changed:true});
+  const firstRevision = firstUpload.headers.get('X-Snapshot-Revision')!;
+  expect(firstRevision).toMatch(/^[1-9]\d+$/);
   const writes = () => db.prepare('SELECT total_changes() AS n').get()!.n;
   const before = writes();
+  const retry = await call('plugin/sync',data,token,'0');
+  expect(await retry.json()).toEqual({changed:false});
+  expect(retry.headers.get('X-Snapshot-Revision')).toBe(firstRevision);
   expect(await (await read()).json()).toEqual({goal:23,event:query.event,
     wishlist:{uolon_token:{qty:4,bought:2}},completed:['m3'],hasMoogle:true});
   expect(await (await sync(data)).json()).toEqual({changed:false});
@@ -144,7 +151,14 @@ test('pair once, isolate characters, suppress writes, preserve missing sources, 
   expect(chars[0].plugin).toEqual({pvp:data.pvp,have:data.have,moogle:next.moogle});
   db.exec('UPDATE plugin_links SET synced_at=synced_at-1800');
   expect((await sync(next)).headers.get('X-Sync-After')).toBe('0');
-  expect(await (await sync(data)).json()).toEqual({changed:true});
+  const afterCooldown = writes();
+  const stale = await call('plugin/sync',data,token,firstRevision);
+  expect(stale.status).toBe(409);
+  expect((await call('plugin/logout',data,token,firstRevision)).status).toBe(409);
+  expect(writes()).toBe(afterCooldown);
+  const revision = stale.headers.get('X-Snapshot-Revision')!;
+  expect(revision).toBeTruthy();
+  expect(await (await call('plugin/sync',data,token,revision)).json()).toEqual({changed:true});
   await call('plugin/revoke',{id:'123'});
   expect((await read()).status).toBe(401);
   expect((await sync(data)).status).toBe(401);

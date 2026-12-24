@@ -162,17 +162,30 @@ export async function pluginApi(req: Request, env: Env) {
   // Missing sources (e.g. while zoning) are unknown, never zero.
   if (data.have) data.have = { ...previous.have, ...data.have as Record<string,number> };
   const snapshot = JSON.stringify({ ...previous, ...data });
+  // A changed snapshot advances this timestamp at most once per 15 minutes.
+  // It doubles as an optimistic concurrency token without another D1 write.
+  const revision = String(link.synced_at ?? 0);
+  const base = req.headers.get('X-Base-Revision');
   const wait = Math.max(0,(link.synced_at || 0)+interval-now);
+  const headers = {'X-Snapshot-Revision':revision,'X-Sync-After':String(wait)};
   if (snapshot === link.snapshot) {
     const response = jsonResponse({changed:false});
-    response.headers.set('X-Sync-After',String(wait));
+    for (const [key,value] of Object.entries(headers)) response.headers.set(key,value);
     return response;
   }
+  // A lost ACK can leave a retry on the prior revision. Accept identical
+  // state above, but require a fresh observation for any conflicting payload.
+  if (base !== null && base !== revision)
+    return new Response(null,{status:409,headers});
   if (!wait) {
     const res = await env.DB.prepare(`UPDATE plugin_links SET snapshot=?,synced_at=?
-      WHERE save_id=? AND secret=? AND (synced_at IS NULL OR synced_at<=?) AND snapshot IS NOT ?`)
-      .bind(snapshot,now,link.save_id,hash,now-interval,snapshot).run();
-    if (res.meta.changes) return jsonResponse({ changed:true });
+      WHERE save_id=? AND secret=? AND synced_at IS ? AND (synced_at IS NULL OR synced_at<=?) AND snapshot IS NOT ?`)
+      .bind(snapshot,now,link.save_id,hash,link.synced_at,now-interval,snapshot).run();
+    if (res.meta.changes) {
+      const response = jsonResponse({changed:true});
+      response.headers.set('X-Snapshot-Revision',String(now));
+      return response;
+    }
   }
-  return new Response(null,{status:429,headers:{'Retry-After':String(wait || interval)}});
+  return new Response(null,{status:429,headers:{'Retry-After':String(wait || interval),'X-Snapshot-Revision':revision}});
 }
