@@ -102,7 +102,8 @@
     const exp = (await relics).expansions.find(e => e.key === key);
     const states = JSON.parse(save.steps || '{}');
     const done = (job, step) => ['done','collect-owned'].includes(
-      states[(step.kind === 'onetime' ? '*' : job) + ':' + step.n]);
+      states[(step.kind === 'onetime' ? '*' : job) + ':' + step.n]) ||
+      resistanceStageProves(exp, c.plugin?.resistance, job, step.n);
     const active = jobs.map(job => ({job, step:exp.steps.find(s => !done(job,s))})).filter(j => j.step);
     const first = active[0];
     return metric(active.length + ' active · ' + (jobs.length-active.length) + ' complete',

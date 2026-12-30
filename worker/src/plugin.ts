@@ -43,6 +43,8 @@ async function readPlan(env: Env, saveId: number, event: string) {
 const materials = ['thav_scalepowder','tortured','sorrowful','harrowing','bitter_memories',
   'loathsome_memories','haunting','vexatious','timeworn_artifact','compact_axle',
   'compact_spring','day_realm','day_rift','bleak','lurid','raw_emotions'];
+const resistanceJobs = ['PLD','WAR','DRK','GNB','WHM','SCH','AST','MNK','DRG','NIN',
+  'SAM','BRD','MCH','DNC','BLM','SMN','RDM'];
 
 async function digest(value: string) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -98,6 +100,19 @@ function normalize(b: Record<string, any>) {
     if (typeof b.have !== 'object' || Array.isArray(b.have) ||
         Object.keys(b.have).some(k => !materials.includes(k) || !count(b.have[k]))) return null;
     result.have = Object.fromEntries(materials.filter(k => k in b.have).map(k => [k,b.have[k]]));
+  }
+  // Omission preserves older uploads. Explicit null revokes sharing.
+  if ('resistance' in b) {
+    const stages = b.resistance;
+    if (stages !== null && (typeof stages !== 'object' || Array.isArray(stages) ||
+        Object.keys(stages).some(job => !resistanceJobs.includes(job) || !count(stages[job],6) || stages[job] < 1)))
+      return null;
+    result.resistance = stages;
+  }
+  if (b.shareArtifacts != null && typeof b.shareArtifacts !== 'boolean') return null;
+  if (b.shareArtifacts === false) {
+    result.have = null;
+    result.resistance = null;
   }
   return Object.keys(result).length ? result : null;
 }
@@ -175,6 +190,12 @@ export async function pluginApi(req: Request, env: Env) {
   }
   // Missing sources (e.g. while zoning) are unknown, never zero.
   if (data.have) data.have = { ...previous.have, ...data.have as Record<string,number> };
+  if (data.resistance) {
+    const observed = data.resistance as Record<string,number>;
+    data.resistance = Object.fromEntries(resistanceJobs
+      .map(job => [job,Math.max(previous.resistance?.[job] || 0,observed[job] || 0)] as const)
+      .filter(([,stage]) => stage > 0));
+  }
   const snapshot = JSON.stringify({ ...previous, ...data });
   // A changed snapshot advances this timestamp at most once per 15 minutes.
   // It doubles as an optimistic concurrency token without another D1 write.

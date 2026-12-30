@@ -141,6 +141,17 @@ function cap(s)          { return s ? s.charAt(0).toUpperCase() + s.slice(1).rep
 function fmtDate(d)      { return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }); }
 function showToast(msg)  { const e = document.getElementById('toast'); if (!e) return; e.textContent = msg; e.classList.add('show'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), 2600); }
 
+// A later weapon proves the earlier turn-ins and only the shared grinds before it.
+function resistanceStageProves(exp, stages, job, n) {
+  if (!stages) return false;
+  const index = exp.steps.findIndex(step => String(step.n) === String(n));
+  const step = exp.steps[index];
+  if (!step) return false;
+  if (step.kind !== 'onetime') return stages[job] >= step.n;
+  const next = exp.steps.slice(index + 1).find(s => s.kind !== 'onetime');
+  return !!next && exp.jobs.some(j => stages[j] >= next.n);
+}
+
 // Only check on return to a linked tracker. No idle polling or cloud saves.
 function checkPluginOnReturn(snapshot, refresh) {
   let next = Date.now() + 900000;

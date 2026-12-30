@@ -381,9 +381,8 @@ function artStepReferenceNote(exp, st) {
 // The farm block: every piece needed, sources with run counts, and split-farm
 // breakdowns. Self-contained so a second character can start at any step.
 function artStepGrindHTML(exp, st) {
-  const sel = _artSelFor(exp.key);
   const g = artGrindForStep(exp, st);
-  const have = k => Math.max(0, parseInt(sel.have[k] || '0', 10) || 0);
+  const have = k => artMaterialCount(exp.key, k);
   const row = (thumb, itemHTML, per, haveVal, needVal, sources, itemKey) => `
     <div class="art-grindline">
       ${thumb}
@@ -391,7 +390,7 @@ function artStepGrindHTML(exp, st) {
         <div style="font-size:12px;">${per}× ${itemHTML} <span style="color:var(--text-muted);">(have ${haveVal}, need <strong style="color:var(--gold);">${needVal}</strong>)</span></div>
         ${artBestSourcesHTML(sources, 3)}
       </div>
-      ${itemKey ? `<span class="art-have">
+      ${itemKey && artSyncedMaterial(exp.key, itemKey) == null ? `<span class="art-have">
         <button class="art-havebtn" title="−1" onclick="artBumpHave('${exp.key}','${itemKey}',-1)">−</button>
         <button class="art-havebtn is-plus" title="+1 farmed" onclick="artBumpHave('${exp.key}','${itemKey}',1)">+</button>
       </span>` : ''}
@@ -693,7 +692,7 @@ function renderArtGallery() {
 
 // Have stepper that works from any page (hub card, plan table, inventory).
 function artBumpHave(expKey, itemKey, delta) {
-  if (artReadOnly()) return;
+  if (artReadOnly() || artSyncedMaterial(expKey, itemKey) != null) return;
   const sel = _artSelFor(expKey);
   sel.have[itemKey] = Math.max(0, (parseInt(sel.have[itemKey] || '0', 10) || 0) + delta);
   artPersist(expKey);
@@ -1297,13 +1296,13 @@ function artCheckCell(exp, job, st, locked) {
   const state = artStepState(exp.key, job, st.n);
   const total = (exp.steps || []).filter(s => s.kind !== 'onetime').length || 1;
   const fill = Math.round(150 + 105 * (st.n / total)).toString(16).padStart(2, '0');
-  const tag = state === 'collect-owned' ? ' (Collect-owned)' : '';
+  const tag = state === 'plugin-owned' ? ' (Detected by Aetherlog)' : state === 'collect-owned' ? ' (Collect-owned)' : '';
   const lockTag = locked ? ' 🔒 locked — finish earlier steps and prerequisites first (still clickable)' : '';
   const box = done
     ? `background:${exp.accent}${fill}; border:1px solid ${exp.accent}; color:#fff; ` +
       `text-shadow:0 1px 2px rgba(0,0,0,0.55); ` +
       `box-shadow:inset 0 2px 3px rgba(255,255,255,0.4), inset 0 -2px 3px rgba(0,0,0,0.35), 0 0 8px rgba(255,255,255,0.9), 0 0 10px ${exp.accent}66;` +
-      (state === 'collect-owned' ? ` outline:2px solid ${exp.accent}; outline-offset:1px;` : '')
+      (['collect-owned', 'plugin-owned'].includes(state) ? ` outline:2px solid ${exp.accent}; outline-offset:1px;` : '')
     : `background:transparent; border:1px solid var(--border); color:transparent; box-shadow:none;` +
       (locked ? ' opacity:0.45;' : '');
   return `<td style="padding:4px 6px; text-align:center;">
@@ -1391,8 +1390,8 @@ function renderArtOnetime(exp) {
           ${artItemIcon(exp, l.key, 26)}
           <span style="flex:1; min-width:0;">${l.perWeapon}× ${esc(l.name)} <span style="color:var(--text-muted);">(have ${l.have}, need <strong style="color:var(--gold);">${l.need}</strong>${l.best ? ` · best ${artRuns(l.best)}× ${esc(l.best.label)}` : ''})</span></span>
           <span style="display:inline-flex; align-items:center; gap:3px; flex-shrink:0;">
-            <button onclick="artInvAdjust('${exp.key}','*','${l.key}',-1)" title="−1" style="width:22px; height:22px; border-radius:6px; border:1px solid var(--border); background:transparent; color:var(--text); cursor:pointer;">−</button>
-            <button onclick="artInvAdjust('${exp.key}','*','${l.key}',1)" title="+1" style="width:22px; height:22px; border-radius:6px; border:1px solid var(--border-gold); background:var(--gold-dim); color:var(--gold); cursor:pointer;">+</button>
+            <button ${artSyncedMaterial(exp.key, l.key) == null ? '' : 'disabled'} onclick="artInvAdjust('${exp.key}','*','${l.key}',-1)" title="−1" style="width:22px; height:22px; border-radius:6px; border:1px solid var(--border); background:transparent; color:var(--text); cursor:pointer;">−</button>
+            <button ${artSyncedMaterial(exp.key, l.key) == null ? '' : 'disabled'} onclick="artInvAdjust('${exp.key}','*','${l.key}',1)" title="+1" style="width:22px; height:22px; border-radius:6px; border:1px solid var(--border-gold); background:var(--gold-dim); color:var(--gold); cursor:pointer;">+</button>
           </span>
         </div>`).join('')
         + (!visLines.length && !done ? `<div style="font-size:11px; color:var(--green); padding:5px 0;">All farmed ✓ — mark the step done.</div>` : '');
@@ -1420,7 +1419,7 @@ function renderArtOnetime(exp) {
 // Shows items for steps this job has NOT finished, with editable
 // Have counts + steppers. Have is shared across jobs (one stockpile).
 function artInvAdjust(expKey, job, itemKey, delta) {
-  if (artReadOnly()) return;
+  if (artReadOnly() || artSyncedMaterial(expKey, itemKey) != null) return;
   const sel = _artSelFor(expKey);
   sel.have[itemKey] = Math.max(0, (parseInt(sel.have[itemKey] || '0', 10) || 0) + delta);
   artPersist(expKey);
@@ -1431,7 +1430,7 @@ function artInvAdjust(expKey, job, itemKey, delta) {
 }
 
 function artInvSet(expKey, job, itemKey, val) {
-  if (artReadOnly()) return;
+  if (artReadOnly() || artSyncedMaterial(expKey, itemKey) != null) return;
   const sel = _artSelFor(expKey);
   sel.have[itemKey] = Math.max(0, parseInt(val || '0', 10) || 0);
   artPersist(expKey);
@@ -1450,8 +1449,7 @@ function artInvRefreshModal(expKey, job) {
 }
 
 function artInvRow(exp, job, thumb, stepLabel, itemHTML, itemKey, perWeapon, perLabel) {
-  const sel = _artSelFor(exp.key);
-  const have = Math.max(0, parseInt(sel.have[itemKey] || '0', 10) || 0);
+  const have = artMaterialCount(exp.key, itemKey);
   return `<div style="display:flex; gap:10px; align-items:center; padding:8px 10px; border:1px solid var(--border); border-radius:8px;">
       ${thumb}
       <div style="flex:1; min-width:0;">
@@ -1459,22 +1457,21 @@ function artInvRow(exp, job, thumb, stepLabel, itemHTML, itemKey, perWeapon, per
         <div>${itemHTML}</div>
       </div>
       <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-        <button onclick="artInvAdjust('${exp.key}','${job}','${itemKey}',-1)" title="−1"
+        <button ${artSyncedMaterial(exp.key, itemKey) == null ? '' : 'disabled'} onclick="artInvAdjust('${exp.key}','${job}','${itemKey}',-1)" title="−1"
           style="width:24px; height:24px; border-radius:6px; border:1px solid var(--border); background:transparent; color:var(--text); cursor:pointer; font-size:14px; line-height:1;">−</button>
-        <input type="number" min="0" value="${have}" title="Have"
+        <input type="number" min="0" value="${have}" ${artSyncedMaterial(exp.key, itemKey) == null ? '' : 'disabled title="Synced from Aetherlog"'}
           onchange="artInvSet('${exp.key}','${job}','${itemKey}',this.value)"
           style="width:56px; padding:4px 6px; text-align:center;">
-        <button onclick="artInvAdjust('${exp.key}','${job}','${itemKey}',1)" title="+1"
+        <button ${artSyncedMaterial(exp.key, itemKey) == null ? '' : 'disabled'} onclick="artInvAdjust('${exp.key}','${job}','${itemKey}',1)" title="+1"
           style="width:24px; height:24px; border-radius:6px; border:1px solid var(--border-gold); background:var(--gold-dim); color:var(--gold); cursor:pointer; font-size:14px; line-height:1;">+</button>
       </div>
     </div>`;
 }
 
 function renderArtInventoryBody(exp, job) {
-  const sel = _artSelFor(exp.key);
   const showDone = artShowCompleted(exp.key);
   const reach = artReachable(exp, job);
-  const have = k => Math.max(0, parseInt(sel.have[k] || '0', 10) || 0);
+  const have = k => artMaterialCount(exp.key, k);
   const open = (exp.steps || []).filter(st => st.kind !== 'onetime' && reach.has(st.n)
     && !artIsStepDone(exp.key, job, st.n) && (showDone || have(st.itemKey) < st.perWeapon));
   const openOT = (exp.steps || []).filter(st => st.kind === 'onetime' && reach.has(st.n) && !artIsStepDone(exp.key, '*', st.n));
@@ -1794,7 +1791,7 @@ function renderExpPlanHTML(exp) {
   const vis = new Set(artVisibleSteps(exp).map(s => s.n));
   const showDone = artShowCompleted(exp.key);
   if (!jobs.length) return '<div style="font-size:12px; color:var(--text-muted);">Select jobs above to compute the grind plan.</div>';
-  const haveOf = k => Math.max(0, parseInt(sel.have[k] || '0', 10) || 0);
+  const haveOf = k => artMaterialCount(exp.key, k);
   return `${artGateButtons(exp)}<div style="overflow-x:auto;"><table style="width:100%; font-size:12px; border-collapse:collapse;">
     <thead><tr style="color:var(--text-muted); text-align:left;">
       <th style="padding:6px 8px;">Step</th><th style="padding:6px 8px;">Item</th>
@@ -1811,7 +1808,7 @@ function renderExpPlanHTML(exp) {
         <td style="padding:6px 8px;"><span class="badge badge-start">One-time</span> ${esc(st.quest)}<div style="font-size:10px; color:var(--text-muted);">→ ${esc(st.reward || '')}</div></td>
         <td style="padding:6px 8px;">${artItemIcon(exp, l.key, 22)} ${esc(l.name)} <span style="color:var(--text-muted);">(${l.perWeapon} once ever)</span></td>
         <td style="padding:6px 8px;">${artStepClassesCell(exp, st)}</td>
-        <td style="padding:6px 8px;"><input type="number" min="0" value="${l.have}" style="width:70px; padding:4px 6px;" onchange="artExpSetHave('${exp.key}','${l.key}',this.value)"></td>
+        <td style="padding:6px 8px;"><input type="number" min="0" ${artSyncedMaterial(exp.key, l.key) == null ? '' : 'disabled title="Synced from Aetherlog"'} value="${l.have}" style="width:70px; padding:4px 6px;" onchange="artExpSetHave('${exp.key}','${l.key}',this.value)"></td>
         <td style="padding:6px 8px; font-weight:700; color:${l.need ? 'var(--gold)' : 'var(--green)'};">${l.need}</td>
         <td style="padding:6px 8px;">${l.best ? `${artRuns(l.best)}× ${esc(l.best.label)}` : '—'}</td>
       </tr>`).join('');
@@ -1832,7 +1829,7 @@ function renderExpPlanHTML(exp) {
             <td style="padding:6px 8px; white-space:nowrap;">${ix === 0 ? `${st.n} · ${esc(st.quest)}<div style="font-size:10px; color:var(--text-muted);">→ ${esc(st.reward || '')}</div>` : ''}</td>
             <td style="padding:6px 8px;">${artItemIcon(exp, it.key, 22)} ${esc(it.name)} <span style="color:var(--text-muted);">(${it.perWeapon}/weapon)</span></td>
             <td style="padding:6px 8px;">${ix === 0 ? artStepClassesCell(exp, st) : ''}</td>
-            <td style="padding:6px 8px;"><input type="number" min="0" value="${h}" style="width:70px; padding:4px 6px;" onchange="artExpSetHave('${exp.key}','${it.key}',this.value)"></td>
+            <td style="padding:6px 8px;"><input type="number" min="0" ${artSyncedMaterial(exp.key, it.key) == null ? '' : 'disabled title="Synced from Aetherlog"'} value="${h}" style="width:70px; padding:4px 6px;" onchange="artExpSetHave('${exp.key}','${it.key}',this.value)"></td>
             <td style="padding:6px 8px; font-weight:700; color:${need ? 'var(--gold)' : 'var(--green)'};">${need}</td>
             <td style="padding:6px 8px;">${best ? `${artRuns(best)}× ${esc(best.label)}` : '—'}</td>
           </tr>`;
@@ -1842,7 +1839,7 @@ function renderExpPlanHTML(exp) {
         <td style="padding:6px 8px; white-space:nowrap;">${st.n} · ${esc(st.quest)}<div style="font-size:10px; color:var(--text-muted);">→ ${esc(st.reward || '')}</div></td>
         <td style="padding:6px 8px;">${artItemIcon(exp, st.itemKey, 22)} ${artItemButton(exp, st)} <span style="color:var(--text-muted);">(${st.perWeapon}/weapon${g.free ? ' · first free' : ''})</span></td>
         <td style="padding:6px 8px;">${artStepClassesCell(exp, st)}</td>
-        <td style="padding:6px 8px;"><input type="number" min="0" value="${g.have}" style="width:70px; padding:4px 6px;" onchange="artExpSetHave('${exp.key}','${st.itemKey}',this.value)"></td>
+        <td style="padding:6px 8px;"><input type="number" min="0" ${artSyncedMaterial(exp.key, st.itemKey) == null ? '' : 'disabled title="Synced from Aetherlog"'} value="${g.have}" style="width:70px; padding:4px 6px;" onchange="artExpSetHave('${exp.key}','${st.itemKey}',this.value)"></td>
         <td style="padding:6px 8px; font-weight:700; color:${g.need ? 'var(--gold)' : 'var(--green)'};">${g.need}</td>
         <td style="padding:6px 8px;">${g.best ? `${artRuns(g.best)}× ${esc(g.best.label)}` : '—'}</td>
       </tr>`;
@@ -1876,7 +1873,7 @@ function renderArtAftercare(exp) {
 }
 
 function artExpSetHave(expKey, itemKey, val) {
-  if (artReadOnly()) return;
+  if (artReadOnly() || artSyncedMaterial(expKey, itemKey) != null) return;
   _artSelFor(expKey).have[itemKey] = Math.max(0, parseInt(val || '0', 10) || 0);
   artPersist(expKey);
   artScheduleSave(expKey);

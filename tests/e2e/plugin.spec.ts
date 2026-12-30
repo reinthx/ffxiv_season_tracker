@@ -121,7 +121,7 @@ test('pair once, isolate characters, suppress writes, preserve missing sources, 
   const { token } = await (await call('plugin/pair',identity,code)).json();
   expect(token).toBeTruthy();
   expect((await call('plugin/pair',identity,code)).status).toBe(401);
-  const data = {...identity,pvp:{series:12,level:11,xp:345,claimed:8,matches:[[1796569200,2,4,2200]]},have:{tortured:3},moogle:{event:'a',tomes:5}};
+  const data = {...identity,pvp:{series:12,level:11,xp:345,claimed:8,matches:[[1796569200,2,4,2200]]},have:{tortured:3},moogle:{event:'a',tomes:5},resistance:{AST:4}};
   const sync = (body: object) => call('plugin/sync',body,token);
   db.exec(`INSERT INTO moogle_progress(user_id,lodestone_id,event_key,wishlist,minimog_challenges)
     VALUES (1,'','moogle-2026-astronomy-2','{"fallback":{"state":"wished"}}','{}'),
@@ -134,6 +134,9 @@ test('pair once, isolate characters, suppress writes, preserve missing sources, 
   expect((await sync({...data,moogle:{event:'a',tomes:12,tokens:-1}})).status).toBe(400);
   expect((await sync({...data, name:'Other Player'})).status).toBe(401);
   expect((await sync({...data, have:{bad:1}})).status).toBe(400);
+  for (const resistance of [{VPR:1},{AST:0},{AST:7},{AST:'4'},[5]])
+    expect((await sync({...data,resistance})).status).toBe(400);
+  expect((await sync({...data,shareArtifacts:'false'})).status).toBe(400);
   expect((await call('plugin/sync',{...data,pvp:{...data.pvp,matches:[[1,99,3,100]]}},token,'0')).status).toBe(400);
   const firstUpload = await call('plugin/sync',data,token,'0');
   expect(await firstUpload.json()).toEqual({changed:true});
@@ -147,7 +150,7 @@ test('pair once, isolate characters, suppress writes, preserve missing sources, 
   expect(await (await read()).json()).toEqual({goal:23,event:query.event,
     wishlist:{uolon_token:{qty:4,bought:2}},ignored:['ignored'],completed:['m3'],hasMoogle:true});
   expect(await (await sync(data)).json()).toEqual({changed:false});
-  const next = {...identity,moogle:{event:'moogle-2026-astronomy-2',tomes:0,tokens:3,owned:['dodo_horn'],signals:['m3'],
+  const next = {...identity,resistance:{AST:2,PLD:6},moogle:{event:'moogle-2026-astronomy-2',tomes:0,tokens:3,owned:['dodo_horn'],signals:['m3'],
     weekly:{week:1,duty:'hullbreaker'},book:{first_w6_1:'claimed',m3:'complete'}}};
   const logout = (body: object) => call('plugin/logout',body,token);
   expect((await logout({...next,world:'Beta'})).status).toBe(401);
@@ -172,7 +175,9 @@ test('pair once, isolate characters, suppress writes, preserve missing sources, 
   const chars = await (await call('characters')).json();
   expect(chars).toHaveLength(1);
   expect(chars[0].data).toBe('g=23');
-  expect(chars[0].plugin).toEqual({pvp:data.pvp,have:data.have,moogle:next.moogle});
+  expect(chars[0].plugin).toEqual({pvp:data.pvp,have:data.have,moogle:next.moogle,resistance:{AST:4,PLD:6}});
+  const { resistance, ...legacy } = next;
+  expect(await (await sync(legacy)).json()).toEqual({changed:false});
   db.exec('UPDATE plugin_links SET synced_at=synced_at-1800');
   expect((await sync(next)).headers.get('X-Sync-After')).toBe('0');
   const afterCooldown = writes();
@@ -182,9 +187,12 @@ test('pair once, isolate characters, suppress writes, preserve missing sources, 
   expect(writes()).toBe(afterCooldown);
   const revision = stale.headers.get('X-Snapshot-Revision')!;
   expect(revision).toBeTruthy();
-  const optedOut = {...data,pvp:{...data.pvp,matches:undefined}};
+  const optedOut = {...data,shareArtifacts:false,pvp:{...data.pvp,matches:undefined}};
   expect(await (await call('plugin/sync',optedOut,token,revision)).json()).toEqual({changed:true});
-  expect((await (await call('characters')).json())[0].plugin.pvp.matches).toBeUndefined();
+  const optedOutPlugin = (await (await call('characters')).json())[0].plugin;
+  expect(optedOutPlugin.pvp.matches).toBeUndefined();
+  expect(optedOutPlugin.resistance).toBeNull();
+  expect(optedOutPlugin.have).toBeNull();
   await call('plugin/revoke',{id:'123'});
   expect((await read()).status).toBe(401);
   expect((await sync(data)).status).toBe(401);
@@ -310,5 +318,54 @@ test('all trackers consume a linked snapshot without a manual save', async ({pag
   await expect(page.locator('#w-tomes-current')).toHaveText('52');
   await expect(page.locator('#w-tomes-remaining')).toHaveText('48');
   await page.goto('/artifacts/');
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('artifact:shadowbringers-resistance') || '{}').have?.tortured)).toBe(3);
+  await expect.poll(() => page.evaluate(() => (window as any).artMaterialCount('shadowbringers-resistance', 'tortured'))).toBe(3);
+});
+
+
+test('Resistance snapshots refresh for the linked character without changing manual progress', async ({page}) => {
+  const expansion = 'shadowbringers-resistance';
+  let snapshot: {resistance: Record<string, number>; have: Record<string, number>} | null =
+    {resistance:{AST:5}, have:{tortured:3}};
+  const writes: string[] = [];
+  await page.route('**/api/**', route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() !== 'GET') writes.push(request.method());
+    if (url.pathname === '/api/me') return route.fulfill({json:{username:'Tester'}});
+    if (url.pathname === '/api/characters') return route.fulfill({json:[
+      {lodestoneId:'123', characterName:'Test Player', characterWorld:'Alpha', plugin:snapshot},
+      {lodestoneId:'456', characterName:'Other Player', characterWorld:'Alpha', plugin:{resistance:{PLD:6}}},
+    ]});
+    if (url.pathname === '/api/artifacts/' + expansion) return route.fulfill({json:{
+      trackedJobs:'["AST","PLD"]', steps:'{"AST:1":"done"}', have:'{"tortured":8}',
+    }});
+    return route.fulfill({status:404});
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('artifact-character', JSON.stringify({name:'Test Player',world:'Alpha',lodestoneId:'123'}));
+  });
+  await page.goto('/artifacts/expansion.html?exp=' + expansion);
+  const progress = () => page.evaluate(key => {
+    const {artStepState, artMaterialCount} = window as any;
+    return {
+      manual:artStepState(key,'AST',1),
+      weapon:artStepState(key,'AST',5),
+      other:artStepState(key,'PLD',6),
+      prerequisite:artStepState(key,'*','ot1'),
+      have:artMaterialCount(key,'tortured'),
+    };
+  }, expansion);
+  await expect.poll(progress).toEqual({
+    manual:'done', weapon:'plugin-owned', other:'tracked', prerequisite:'plugin-owned', have:3,
+  });
+  snapshot = null;
+  await page.evaluate(() => {
+    const now = Date.now();
+    Date.now = () => now + 901000;
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect.poll(progress).toEqual({
+    manual:'done', weapon:'tracked', other:'tracked', prerequisite:'tracked', have:8,
+  });
+  expect(writes).toEqual([]);
 });

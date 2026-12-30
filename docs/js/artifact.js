@@ -495,12 +495,17 @@ function artStepKey(expKey, job, n) {
 }
 
 function artStepState(expKey, job, n) {
-  return _artSelFor(expKey).steps[artStepKey(expKey, job, n)] || 'tracked';
+  const saved = _artSelFor(expKey).steps[artStepKey(expKey, job, n)];
+  if (saved === 'done' || saved === 'collect-owned') return saved;
+  const stages = artPluginSnapshot(expKey)?.resistance;
+  if (stages && resistanceStageProves(ARTIFACTS.find(e => e.key === expKey), stages, job, n))
+    return 'plugin-owned';
+  return saved || 'tracked';
 }
 
 function artIsStepDone(expKey, job, n) {
   const s = artStepState(expKey, job, n);
-  return s === 'done' || s === 'collect-owned';
+  return s === 'done' || s === 'collect-owned' || s === 'plugin-owned';
 }
 
 // Quest-order cascade: completing step N implies every earlier step (repeat
@@ -531,7 +536,11 @@ function artToggleStep(expKey, job, n) {
   if (artReadOnly()) return;
   const sel = _artSelFor(expKey);
   const k = artStepKey(expKey, job, n);
-  const cur = sel.steps[k] || 'tracked';
+  const cur = artStepState(expKey, job, n);
+  if (cur === 'plugin-owned') {
+    showToast('Completed through a weapon detected by Aetherlog.');
+    return;
+  }
   // Collect-confirmed ownership is factual (achievements are permanent) —
   // it can't be unchecked. Ignore-state stays available via future UI.
   if (cur === 'collect-owned') {
@@ -569,7 +578,7 @@ function artToggleStepAll(expKey, n) {
   for (const j of jobs) {
     const k = artStepKey(expKey, j, n);
     // Collect-confirmed ownership is factual — never unchecked.
-    if ((sel.steps[k] || 'tracked') === 'collect-owned') continue;
+    if (['collect-owned', 'plugin-owned'].includes(artStepState(expKey, j, n))) continue;
     sel.steps[k] = allDone ? 'tracked' : 'done';
     if (!allDone) artCascadePrior(expKey, j, n, 'done');
   }
@@ -621,7 +630,7 @@ function artGrindForStep(exp, step) {
     const jobs = (exp.jobs || []).filter(j => sel.jobs[j]);
     if (!jobs.length) return { needers: [], have: 0, gross: 0, need: 0, sources: [], best: null, lines: [] };
     const lines = (step.items || []).map(it => {
-      const have = Math.max(0, parseInt(sel.have[it.key] || '0', 10) || 0);
+      const have = artMaterialCount(exp.key, it.key);
       const need = Math.max(0, it.perWeapon - have);
       const sources = (it.sources || []).map(s => ({ ...s, ...artSourceRuns(need, s) }));
       const best = sources.filter(s => s.runs != null).sort((a, b) => a.runs - b.runs)[0] || null;
@@ -636,7 +645,7 @@ function artGrindForStep(exp, step) {
   // its own sub-key — the total is the sum of those, never a separate
   // aggregate key (which made the stockpile impossible to lower).
   const subItems = step.subItems || [];
-  const haveOf = k => Math.max(0, parseInt(sel.have[k] || '0', 10) || 0);
+  const haveOf = k => artMaterialCount(exp.key, k);
   const have = subItems.length
     ? subItems.reduce((t, s) => t + haveOf(s.key), 0)
     : haveOf(step.itemKey);
@@ -644,8 +653,7 @@ function artGrindForStep(exp, step) {
   // Resistance weapon) — once any copy is done, everyone pays.
   let billable = needers.length;
   if (step.firstFree && needers.length) {
-    const anyDone = Object.entries(sel.steps).some(([k, v]) =>
-      k.endsWith(':' + step.n) && (v === 'done' || v === 'collect-owned'));
+    const anyDone = exp.jobs.some(job => artIsStepDone(exp.key, job, step.n));
     if (!anyDone) billable = Math.max(0, needers.length - step.firstFree);
   }
   const gross = step.perWeapon * billable;
@@ -709,6 +717,20 @@ async function artLoadCloudChars() {
     if (typeof renderArtCharSwitcher === 'function') renderArtCharSwitcher();
 
   } catch {}
+}
+
+function artPluginSnapshot(expKey) {
+  if (expKey !== 'shadowbringers-resistance' || !_cloudUser || _artViewingShare || !ART_CHAR.lodestoneId) return null;
+  return _cloudChars.find(c => c.lodestoneId === ART_CHAR.lodestoneId)?.plugin || null;
+}
+
+function artSyncedMaterial(expKey, itemKey) {
+  return artPluginSnapshot(expKey)?.have?.[itemKey];
+}
+
+function artMaterialCount(expKey, itemKey) {
+  const count = artSyncedMaterial(expKey, itemKey) ?? _artSelFor(expKey).have[itemKey];
+  return Math.max(0, parseInt(count, 10) || 0);
 }
 
 function artUseCloudChar(lodestoneId) {
@@ -801,13 +823,6 @@ async function artLoadFromCloudAll() {
         _artLastFlushedHash[k] = _djb2(_stable(sel));
       }
     } catch {}
-  }
-  const expansion = 'shadowbringers-resistance';
-  const have = character && _cloudChars.find(c => c.lodestoneId === character)?.plugin?.have;
-  if (have && keys.includes(expansion) && !_artViewingShare && character === ART_CHAR.lodestoneId) {
-    const sel = _artSelFor(expansion);
-    Object.assign(sel.have, have);
-    artPersist(expansion);
   }
   if (typeof artRenderAll === 'function') artRenderAll();
 
@@ -939,6 +954,10 @@ async function artPageInit() {
     } catch {}
   }
   await artInitCloud();
+  checkPluginOnReturn(() => _cloudUser && !_artViewingShare && ART_CHAR.lodestoneId, async () => {
+    await artLoadCloudChars();
+    if (typeof artRenderAll === 'function') artRenderAll();
+  });
   if (typeof artRenderAll === 'function') artRenderAll();
   if (typeof renderArtChar === 'function') renderArtChar();
 }
