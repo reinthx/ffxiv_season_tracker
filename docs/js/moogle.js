@@ -20,7 +20,6 @@ let ALL_EVENTS     = [];
 let EVENT_IS_UPCOMING = false;   // true when using UPCOMING_EVENT for planning — disables purchasing
 let WISHLIST     = {};
 let TOMES        = 0;     // current tome count
-let SESSION_RUNS = {};    // { [dutyId]: number } — runs this session
 let CHALLENGES   = {};    // { [challengeId]: boolean }
 let TOME_HISTORY = [];    // [{ date, delta, reason, balance }]
 
@@ -51,29 +50,6 @@ const COLLECT_CATEGORY_MAP = {
   triad:       'triad/cards',
 };
 
-
-// Duty category display metadata (badge colours)
-const DUTY_CATEGORY_META = {
-  dungeon:     { badgeClass: 'badge-start'    },
-  alliance:    { badgeClass: 'badge-mount'    },
-  raid:        { badgeClass: 'badge-crystals' },
-  trials:      { badgeClass: 'badge-attire'   },
-  msq:         { badgeClass: 'badge-framer'   },
-  pvp:         { badgeClass: 'badge-emote'    },
-  gold_saucer: { badgeClass: 'badge-fashion'  },
-  fishing:     { badgeClass: 'badge-minion'   },
-  other:       { badgeClass: 'badge-start'    },
-};
-
-// Parse a tomes value that may be a range string like "3-5" or an exact number.
-// Returns a single number — midpoint for ranges, for use in arithmetic estimates.
-function parseTomesNum(val) {
-  if (typeof val === 'number') return val;
-  const m = String(val).match(/^(\d+)-(\d+)$/);
-  if (m) return Math.round((parseInt(m[1]) + parseInt(m[2])) / 2);
-  return parseInt(val) || 0;
-}
-
 // Category display metadata (badge colours reuse series CSS classes)
 const CATEGORY_META = {
   mount:       { label: 'Mount',        badgeClass: 'badge-mount'    },
@@ -99,6 +75,12 @@ function moogleSnapshot() {
   if (!_cloudUser || !CHAR.lodestoneId || !EVENT) return null;
   const row = _cloudChars.find(c => c.lodestoneId === CHAR.lodestoneId);
   return row?.plugin?.moogle?.event === EVENT.key ? row : null;
+}
+
+function challengeName(ch) {
+  const weekly = moogleSnapshot()?.plugin.moogle.weekly;
+  if (!weekly || ch.week !== weekly.week || ch.id !== `w${weekly.week}_1`) return ch.name;
+  return EVENT.duties.find(d => d.id === weekly.duty)?.name || ch.name;
 }
 
 function bookState(id) {
@@ -183,6 +165,8 @@ function getItemQty(id) {
   return WISHLIST[id]?.qty || 1;
 }
 function getItemQtyPurchased(id) {
+  // Older purchases could be marked complete without saving the stack count.
+  if (getItemState(id) === 'purchased') return getItemQty(id);
   return WISHLIST[id]?.qtyPurchased || 0;
 }
 
@@ -202,7 +186,7 @@ function toggleWishlist(id) {
     WISHLIST[id].state = 'wished';
     WISHLIST[id].qtyPurchased = 0;
   }
-  persist(); saveToCloud(); renderShopGrid(); renderSummary(); renderRouteOutput();
+  persist(); saveToCloud(); renderShopGrid(); renderSummary();
 }
 
 // Mark an item as already owned (collected) — same state as FFXIV Collect auto-detection.
@@ -217,19 +201,20 @@ function markCollected(id) {
 function markPurchased(id) {
   if (EVENT_IS_UPCOMING) return;
   const item = EVENT.shop.find(i => i.id === id);
+  if (!item) return;
   if (!WISHLIST[id]) WISHLIST[id] = { state: 'wished', qty: 1, qtyPurchased: 0 };
   const current = getItemState(id);
   if (current === 'purchased') {
     WISHLIST[id].state = 'wished';
     WISHLIST[id].qtyPurchased = 0;
   } else {
+    const target = item.unique ? 1 : getItemQty(id);
+    const added = target - getItemQtyPurchased(id);
     WISHLIST[id].state = 'purchased';
-    if (item?.unique) {
-      WISHLIST[id].qtyPurchased = 1;
-      if (!moogleSnapshot()) recordTomeHistory(-item.cost, `Purchased: ${item.name}`);
-    }
+    WISHLIST[id].qtyPurchased = target;
+    if (!moogleSnapshot() && added > 0) recordTomeHistory(-item.cost * added, `Purchased: ${item.name}`);
   }
-  persist(); saveToCloud(); renderShopGrid(); renderSummary(); renderRouteOutput();
+  persist(); saveToCloud(); renderShopGrid(); renderSummary();
   if (current !== 'purchased' && item?.tokenCost && tokenEarned() < item.tokenCost) {
     showToast(`⚠ Only ${tokenEarned()}/${item.tokenCost} tokens earned — finish minimog/ultimog challenges for the rest.`);
   }
@@ -241,9 +226,10 @@ function cycleItemState(id) { toggleWishlist(id); }
 function adjustItemQty(id, delta) {
   const item = EVENT.shop.find(i => i.id === id);
   if (!item || item.unique) return;
-  if (!WISHLIST[id]) WISHLIST[id] = { state: 'wished', qty: 1, qtyPurchased: 0 };
+  if (!WISHLIST[id]) WISHLIST[id] = { state: 'not_wished', qty: 1, qtyPurchased: 0 };
   const entry = WISHLIST[id];
-  const next = Math.max(1, entry.qtyPurchased || 0, (entry.qty || 1) + delta);
+  entry.qtyPurchased = getItemQtyPurchased(id);
+  const next = Math.min(9999, Math.max(1, entry.qtyPurchased, (entry.qty || 1) + delta));
   if (next === entry.qty) return;
   entry.qty = next;
   if (entry.state === 'purchased' || entry.state === 'wished')
@@ -252,15 +238,16 @@ function adjustItemQty(id, delta) {
   queueQuantitySave();
   renderShopGrid();
   renderSummary();
-  renderRouteOutput();
+
 }
 
 function adjustQtyPurchased(id, delta) {
+  if (EVENT_IS_UPCOMING) return;
   const item = EVENT.shop.find(i => i.id === id);
   if (!item || item.unique) return;
   if (!WISHLIST[id]) WISHLIST[id] = { state: 'wished', qty: 1, qtyPurchased: 0 };
   const maxPurchased = WISHLIST[id].qty || 1;
-  const prev = WISHLIST[id].qtyPurchased || 0;
+  const prev = getItemQtyPurchased(id);
   const next = Math.max(0, Math.min(maxPurchased, prev + delta));
   if (next === prev) return;
   WISHLIST[id].qtyPurchased = next;
@@ -271,7 +258,7 @@ function adjustQtyPurchased(id, delta) {
   queueQuantitySave();
   renderShopGrid();
   renderSummary();
-  renderRouteOutput();
+
 }
 
 function wishlistTotalCost() {
@@ -299,7 +286,7 @@ function wishlistRemainingCost() {
 // Week-gated challenges only count while still earnable: weeklies in the
 // live week, minimog in live or future weeks. Expired weeks are lost
 // (Mogpendium rewards can't be backfilled), so they're excluded.
-function projectedChallengeEarnings() {
+function projectedChallengeEarnings(liveOnly = false) {
   if (!EVENT) return 0;
   const today    = todayPT();
   const weekDefs = EVENT.weeks || [];
@@ -311,6 +298,7 @@ function projectedChallengeEarnings() {
   for (const [type, challenges] of Object.entries(EVENT.challenges)) {
     for (const ch of (challenges || [])) {
       if (challengeDone(ch.id)) continue;
+      if (liveOnly && ch.week && !liveWeeks.has(ch.week)) continue;
       if (type === 'weekly') {
         // Weekly must be done in its own week: only the live week counts.
         if (!ch.week || !liveWeeks.has(ch.week)) continue;
@@ -395,57 +383,9 @@ function applyTomes() {
   persist();
   saveToCloud();
   renderSummary();
-  renderRouteOutput();
+
   renderTomeHistory();
   showToast('Tomes updated!');
-}
-
-function addRunTomes(dutyId, count = 1) {
-  const duty = EVENT?.duties.find(d => d.id === dutyId);
-  if (!duty) return;
-  SESSION_RUNS[dutyId] = (SESSION_RUNS[dutyId] || 0) + count;
-  if (moogleSnapshot()) return renderRunCounters();
-  const gained = parseTomesNum(duty.tomes) * count;
-  TOMES += gained;
-  document.getElementById('inp-tomes').value = TOMES;
-  recordTomeHistory(gained, `Run: ${duty.name}`);
-  persist();
-  renderSummary();
-  renderRunCounters();
-  renderTomeHistory();
-  const toastTomes = typeof duty.tomes === 'string' ? `~${gained}` : `+${gained}`;
-  showToast(`${toastTomes} tomes from ${duty.name}`);
-}
-
-function removeRunTomes(dutyId) {
-  const duty = EVENT?.duties.find(d => d.id === dutyId);
-  if (!duty || !SESSION_RUNS[dutyId]) return;
-  SESSION_RUNS[dutyId] = Math.max(0, SESSION_RUNS[dutyId] - 1);
-  if (moogleSnapshot()) return renderRunCounters();
-  const lost = parseTomesNum(duty.tomes);
-  TOMES = Math.max(0, TOMES - lost);
-  document.getElementById('inp-tomes').value = TOMES;
-  recordTomeHistory(-lost, `Undid run: ${duty.name}`);
-  persist();
-  renderSummary();
-  renderRunCounters();
-  renderTomeHistory();
-}
-
-function resetSessionRuns() {
-  SESSION_RUNS = {};
-  renderRunCounters();
-  showToast('Session runs reset.');
-}
-
-function sessionTomesEarned() {
-  if (!EVENT) return 0;
-  const seen = new Set();
-  return EVENT.duties.reduce((sum, d) => {
-    if (seen.has(d.id)) return sum;
-    seen.add(d.id);
-    return sum + (SESSION_RUNS[d.id] || 0) * parseTomesNum(d.tomes);
-  }, 0);
 }
 
 function recordTomeHistory(delta, reason) {
@@ -465,13 +405,13 @@ function toggleChallenge(id) {
     const gained = CHALLENGES[id] ? ch.bonus : -ch.bonus;
     TOMES = Math.max(0, TOMES + gained);
     document.getElementById('inp-tomes').value = TOMES;
-    recordTomeHistory(gained, `Challenge: ${ch.name}`);
+    recordTomeHistory(gained, `Challenge: ${challengeName(ch)}`);
   }
   persist();
   saveToCloud();
   renderChallenges();
   renderSummary();
-  renderRouteOutput();
+
   renderTomeHistory();
   showToast(moogleSnapshot() ? 'Checklist saved locally. Balance follows the plugin.' :
     CHALLENGES[id] ? `+${ch?.bonus || 0} tomes from challenge!` : 'Challenge unmarked.');
@@ -527,6 +467,20 @@ window.addEventListener('load', async () => {
   document.getElementById('inp-tomes').value = TOMES;
   renderAll();
   renderCharDisplay();
+
+  // Refresh a tab left open across a reset without fetching or saving progress.
+  let renderedDay = todayPT();
+  function refreshDay() {
+    const day = todayPT();
+    if (day === renderedDay || document.hidden || EVENT_IS_UPCOMING) return;
+    renderedDay = day;
+    renderEventBanner();
+    renderChallenges();
+    renderSummary();
+  }
+  window.addEventListener('focus',refreshDay);
+  document.addEventListener('visibilitychange',refreshDay);
+  setInterval(refreshDay,60000);
 
   document.getElementById('inp-tomes')?.addEventListener('keydown', e => { if (e.key === 'Enter') applyTomes(); });
   document.getElementById('mog-lodestone-url')?.addEventListener('keydown', e => { if (e.key === 'Enter') applyLodestoneUrl(); });

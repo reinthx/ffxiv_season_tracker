@@ -160,7 +160,7 @@ async function fetchPortraitByLodestoneId(lodestoneId) {
 
   if (S.charPortrait || S.charAvatar || S.charClass) {
     if (!_viewingShare) saveCharExt();
-    renderPortraitBg();
+    renderPlayerCard();
     renderCharDisplay();
   }
 }
@@ -176,28 +176,14 @@ function clearCharExt() {
   try { localStorage.removeItem('ffxiv-char-ext'); } catch {}
 }
 
-// XP history (sparkline)
+// Only an active, signed-in character may supply match history.
 const XP_HIST_KEY = 'ffxiv-xp-history';
 function seriesSnapshot() {
   if (_viewingShare || !_cloudUser || !S.charLodestoneId) return null;
   const row = _cloudChars.find(c => c.lodestoneId === S.charLodestoneId);
   return row?.plugin?.pvp?.series === CURRENT_SERIES.num ? row : null;
 }
-function xpHistoryKey() {
-  return seriesSnapshot() ? XP_HIST_KEY + ':' + S.charLodestoneId + ':' + CURRENT_SERIES.num : XP_HIST_KEY;
-}
-function loadXPHist() { try { return JSON.parse(localStorage.getItem(xpHistoryKey()) || '[]'); } catch { return []; } }
-function saveXPHist(h) { try { localStorage.setItem(xpHistoryKey(), JSON.stringify(h)); } catch {} }
-function recordXPHist() {
-  const hist   = loadXPHist();
-  const today  = new Date().toISOString().split('T')[0];
-  const totalXP = xpToStartLevel(S.level) + S.xp;
-  const last   = hist[hist.length - 1];
-  if (last && last.date === today) { last.totalXP = totalXP; }
-  else { hist.push({ date: today, totalXP }); }
-  if (hist.length > 60) hist.splice(0, hist.length - 60);
-  saveXPHist(hist);
-}
+
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  COMPUTED STATS
@@ -276,15 +262,36 @@ function render() {
   if (_renderTimer) { clearTimeout(_renderTimer); _renderTimer = null; }
   _renderTimer = setTimeout(_renderImmediate, 80);
 }
+const settingsToggle = document.getElementById('settings-toggle');
+const settingsBody = document.getElementById('progress-settings');
+function expandSettings(open) {
+  settingsBody.hidden = !open;
+  settingsToggle.setAttribute('aria-expanded',String(open));
+}
+settingsToggle.addEventListener('click', () => expandSettings(settingsBody.hidden));
+
+// Only reset the disclosure when the source changes, never during an XP refresh.
+let managedCharacter;
+function renderSettings(linked) {
+  const id = linked?.lodestoneId ?? null;
+  if (managedCharacter === id) return;
+  managedCharacter = id;
+  settingsToggle.hidden = !linked;
+  document.getElementById('manual-heading').hidden = !!linked;
+  expandSettings(!linked);
+}
+
 function _renderImmediate() {
   _renderTimer = null;
   const st = computeStats();
   const linked = seriesSnapshot();
+  renderSettings(linked);
   const note = document.getElementById('series-plugin-status');
   note.hidden = !linked;
   if (linked) {
     const when = linked.syncedAt ? ' · ' + new Date(linked.syncedAt * 1000).toLocaleString() : '';
-    note.textContent = 'Plugin progress' + when + ' · Rewards claimed through level ' + linked.plugin.pvp.claimed;
+    const claimed = linked.plugin.pvp.claimed;
+    note.textContent = 'Plugin progress' + when + (claimed != null ? ' · Rewards claimed through level ' + claimed : '');
   }
   document.getElementById('inp-level').readOnly = !!linked;
   document.getElementById('inp-xp').readOnly = !!linked;
@@ -296,7 +303,6 @@ function _renderImmediate() {
   setText('banner-start-label', fmtDS(CURRENT_SERIES.patchStart));
   const endLabel = (CURRENT_SERIES.patchEndEstimated ? '~' : '') + fmtDS(CURRENT_SERIES.patchEnd);
   setText('banner-end-label',   endLabel);
-  setText('banner-dates', `${fmtDS(CURRENT_SERIES.patchStart)} → ${endLabel}`);
   setText('banner-pct-label', st.seriesPct.toFixed(1) + '% of series elapsed');
 
   // Progress bars
@@ -336,8 +342,8 @@ function _renderImmediate() {
   renderCatchup(st);
   calcActivities(st);
   renderCharDisplay();
-  renderPortraitBg();
-  renderSparkline();
+  renderPlayerCard();
+  xpActivity.render(st);
 }
 
 function renderUpcoming(st) {
@@ -437,16 +443,14 @@ function renderCatchup(st) {
 //  PORTRAIT BG / SPARKLINE / MILESTONE COUNTER / CONFETTI
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-function renderPortraitBg() {
-  const bg = document.getElementById('progress-portrait-bg');
-  if (!bg) return;
-  if (S.charPortrait) {
-    bg.style.backgroundImage = `url('${S.charPortrait}')`;
-    bg.style.display = 'block';
-  } else {
-    bg.style.backgroundImage = '';
-    bg.style.display = 'none';
-  }
+const showSeriesPortrait = trackerPortrait(document.getElementById('series-portrait'));
+function renderPlayerCard() {
+  setText('series-character-label', S.charName ? 'Manage character' : 'Link your character');
+  setText('series-title', S.charTitle || (_viewingShare ? 'Shared progress' : 'PvP Series'));
+  setText('series-player', S.charName || 'Your progress');
+  setText('series-world', [S.charWorld, S.charClass, S.charClassLevel && 'Lv. ' + S.charClassLevel].filter(Boolean).join(' · '));
+  setText('series-level', 'Series level ' + S.level);
+  showSeriesPortrait(_viewingShare ? null : _cloudUser, S.charLodestoneId, S.charName, S.charPortrait, S.charAvatar);
 }
 
 function renderMilestoneCounter() {
@@ -468,49 +472,6 @@ function renderMilestoneCounter() {
     <div class="progress-track" style="height:5px;margin-bottom:0;">
       <div class="progress-fill" style="width:${pct}%;background:var(--gold);"></div>
     </div>`;
-}
-
-let _sparklineLastKey = null;
-function renderSparkline() {
-  const wrap = document.getElementById('xp-sparkline-section');
-  if (!wrap) return;
-  const hist = loadXPHist();
-  if (hist.length < 2) { wrap.style.display = 'none'; return; }
-  const sparkKey = xpHistoryKey() + '|' + hist.length + '|' + hist[hist.length-1].date + '|' + hist[hist.length-1].totalXP + '|' + S.goal;
-  if (sparkKey === _sparklineLastKey) return;
-  _sparklineLastKey = sparkKey;
-  wrap.style.display = 'block';
-
-  const W = 400, H = 80, PAD = 8;
-  const goalXP = xpToStartLevel(S.goal) || 1;
-  const maxY   = Math.max(goalXP, ...hist.map(h => h.totalXP));
-  const pts    = hist.map((h, i) => {
-    const x = PAD + (i / (hist.length - 1)) * (W - PAD * 2);
-    const y = H - PAD - (h.totalXP / maxY) * (H - PAD * 2);
-    return [x, y];
-  });
-  const polyline = pts.map(p => p.join(',')).join(' ');
-  const areaPath = `M ${pts[0][0]},${H - PAD} ` + pts.map(p => `L ${p[0]},${p[1]}`).join(' ') + ` L ${pts[pts.length-1][0]},${H - PAD} Z`;
-  const goalY    = H - PAD - (goalXP / maxY) * (H - PAD * 2);
-  const last     = pts[pts.length - 1];
-
-  document.getElementById('xp-sparkline').innerHTML = `
-    <svg width="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="spk-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#c8a96e" stop-opacity="0.35"/>
-          <stop offset="100%" stop-color="#c8a96e" stop-opacity="0.03"/>
-        </linearGradient>
-      </defs>
-      <path d="${areaPath}" fill="url(#spk-grad)"/>
-      <line x1="${PAD}" y1="${goalY.toFixed(1)}" x2="${W-PAD}" y2="${goalY.toFixed(1)}" stroke="rgba(74,222,128,0.45)" stroke-width="1" stroke-dasharray="4,3"/>
-      <polyline points="${polyline}" fill="none" stroke="#c8a96e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="${last[0]}" cy="${last[1]}" r="3" fill="#c8a96e"/>
-    </svg>`;
-
-  setText('spk-start-date', hist[0].date);
-  setText('spk-end-date',   hist[hist.length-1].date);
-  setText('spk-current-xp', fmt(hist[hist.length-1].totalXP) + ' XP');
 }
 
 let confettiActive = false;
@@ -828,7 +789,7 @@ function applyProgress() {
     charPortrait: S.charPortrait, charClass: S.charClass, charClassLevel: S.charClassLevel,
     charTitle: S.charTitle, charFC: S.charFC,
   };
-  recordXPHist();
+  xpActivity.record();
   _viewingShare = false;
   persist(); render(); showToast('Progress updated!');
   if (level >= goal && prevLevel < goal) fireConfetti();
@@ -871,331 +832,182 @@ function loadOwnProgress() {
 //  CHARACTER CARD GENERATOR
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-function ctxRoundRect(ctx, x, y, w, h, r) {
-  if (typeof ctx.roundRect === 'function') { ctx.roundRect(x, y, w, h, r); return; }
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
-}
+// Capture the character and theme together before any asynchronous image loads.
+async function renderSeriesCard(player, stats, series, milestones) {
+  const style = getComputedStyle(document.body);
+  const color = name => style.getPropertyValue('--'+name).trim();
+  const bg = color('bg'), panel = color('card'), ink = color('text');
+  const accent = color('series-ink'), gold = color('gold');
+  const scene = color('card-scene').match(/url\(["']?([^"')]+)/)?.[1];
 
-function hexToRgbArr(hex) {
-  hex = hex.trim().replace(/^#/, '');
-  if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
-  const n = parseInt(hex, 16);
-  if (isNaN(n)) return null;
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-async function generateCharCard() {
-  const btn = document.getElementById('btn-char-card');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Generating…'; }
-
-  const st = computeStats();
-
-  // — theme colours —
-  const cs = getComputedStyle(document.documentElement);
-  const cv = k => cs.getPropertyValue(k).trim();
-  const gold   = cv('--gold')       || '#c8a96e';
-  const bg     = cv('--bg')         || '#080b10';
-  const card   = cv('--card')       || '#10141c';
-  const text   = cv('--text')       || '#e2e8f0';
-  const muted  = cv('--text-muted') || '#6b7a96';
-  const grn    = cv('--green')      || '#4ade80';
-  const red    = cv('--red')        || '#f87171';
-  const purple = cv('--purple')     || '#a78bfa';
-  const bgRgb   = hexToRgbArr(bg)   || [8, 11, 16];
-  const goldRgb = hexToRgbArr(gold) || [200, 169, 110];
-
-  // — images via proxy (avoid CORS canvas taint) —
-  async function fetchImgBlob(url) {
-    const resp = await fetchViaProxy(url);
-    if (!resp.ok) throw new Error('bad status');
-    const blob = await resp.blob();
-    const blobUrl = URL.createObjectURL(blob);
-    return new Promise(res => {
-      const img = new Image();
-      img.onload = () => { URL.revokeObjectURL(blobUrl); res(img); };
-      img.onerror = () => { URL.revokeObjectURL(blobUrl); res(null); };
-      img.src = blobUrl;
-    });
+  async function load(url, proxy = false) {
+    if (!url) return null;
+    try {
+      const blob = url instanceof Blob ? url : await (await (proxy ? fetchViaProxy(url) : fetch(url))).blob();
+      return await createImageBitmap(blob);
+    } catch { return null; }
   }
 
-  let portraitImg = null, avatarImg = null;
-  const imgLoads = [];
-  if (S.charPortrait) imgLoads.push(fetchImgBlob(S.charPortrait).then(i => { portraitImg = i; }).catch(() => {}));
-  if (S.charAvatar)   imgLoads.push(fetchImgBlob(S.charAvatar).then(i => { avatarImg = i; }).catch(() => {}));
-  await Promise.allSettled(imgLoads);
-
-  // Preload milestone icons — local files, same origin, no proxy needed
-  const milestones = REWARDS.filter(r => r.milestone);
-  const msImgs = await Promise.all(milestones.map(r => {
-    if (!r.imgUrl) return Promise.resolve(null);
-    return new Promise(res => {
-      const img = new Image();
-      img.onload = () => res(img);
-      img.onerror = () => res(null);
-      img.src = new URL(r.imgUrl, location.href).href;
-    });
-  }));
-
-  try { await Promise.all(['700 28px Cinzel', '400 13px Inter', '600 15px Inter'].map(f => document.fonts.load(f))); } catch {}
-
-  // — canvas —
-  const W = 900, H = 490;
-  const canvas = document.createElement('canvas');
-  canvas.width = W; canvas.height = H;
-  const ctx = canvas.getContext('2d');
-
-  const PORTRAIT_W = 260;
-  const CX  = 284;       // content left
-  const CRX = W - 24;    // content right
-  const PBW = CRX - CX;  // content width (also progress bar width)
-
-  // ── Helpers ─────────────────────────────────────────────
-  function hLine(y) {
-    ctx.strokeStyle = `rgba(${goldRgb},0.18)`;
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(CX, y); ctx.lineTo(CRX, y); ctx.stroke();
-  }
-  function drawStatCols(cols, lblY, valY) {
-    const cw = PBW / cols.length;
-    cols.forEach((c, i) => {
-      const x = CX + i * cw;
-      ctx.font = '400 10px Inter, sans-serif'; ctx.fillStyle = muted; ctx.textAlign = 'left';
-      ctx.fillText(c.lbl.toUpperCase(), x, lblY);
-      ctx.font = '700 15px Inter, sans-serif'; ctx.fillStyle = c.color || text;
-      ctx.fillText(c.val, x, valY);
-    });
-  }
-
-  // ── Background ──────────────────────────────────────────
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
-  // ── Portrait panel ──────────────────────────────────────
-  if (portraitImg) {
-    ctx.save();
-    ctx.beginPath(); ctx.rect(0, 0, PORTRAIT_W + 30, H); ctx.clip();
-    const scale = H / portraitImg.naturalHeight;
-    const pw = portraitImg.naturalWidth * scale;
-    ctx.drawImage(portraitImg, (PORTRAIT_W - pw) / 2, 0, pw, H);
-    ctx.restore();
-    const fade = ctx.createLinearGradient(PORTRAIT_W - 90, 0, PORTRAIT_W + 30, 0);
-    fade.addColorStop(0, `rgba(${bgRgb},0)`);
-    fade.addColorStop(1, bg);
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, 0, PORTRAIT_W + 30, H);
-  } else {
-    ctx.fillStyle = card;
-    ctx.fillRect(0, 0, PORTRAIT_W, H);
-    ctx.fillStyle = `rgba(${goldRgb},0.2)`;
-    ctx.fillRect(PORTRAIT_W - 1, 0, 1, H);
-    if (avatarImg) {
-      const SZ = 96, ax = (PORTRAIT_W - SZ) / 2, ay = (H - SZ) / 2;
-      ctx.save();
-      ctx.beginPath(); ctxRoundRect(ctx, ax, ay, SZ, SZ, SZ / 2); ctx.clip();
-      ctx.drawImage(avatarImg, ax, ay, SZ, SZ);
-      ctx.restore();
-      ctx.strokeStyle = gold; ctx.lineWidth = 2;
-      ctx.beginPath(); ctxRoundRect(ctx, ax, ay, SZ, SZ, SZ / 2); ctx.stroke();
-    } else {
-      ctx.font = '56px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = `rgba(${goldRgb},0.2)`;
-      ctx.fillText('⚔', PORTRAIT_W / 2, H / 2);
+  async function portrait() {
+    const account = _cloudUser?.discordId || _cloudUser?.id || _cloudUser?.username;
+    if (!_viewingShare && account && player.charLodestoneId) {
+      const saved = await portraitStorage([account,player.charLodestoneId]).catch(() => null);
+      const image = await load(saved?.file);
+      if (image) return {image, position:saved.position.split(' ').map(n=>parseFloat(n)/100)};
     }
+    const standing = await load(player.charPortrait,true);
+    if (standing) return {image:standing,position:[.5,.15],standing:true};
+    return {image:await load(player.charAvatar,true)};
   }
 
-  ctx.textBaseline = 'alphabetic';
+  const [face,landscape,icons] = await Promise.all([
+    portrait(),load(scene),Promise.all(milestones.map(r => load(r.imgUrl))),
+    document.fonts.ready
+  ]);
+  const canvas = document.createElement('canvas');
+  const w = 1000, h = 540, left = 350;
+  canvas.width = w*2;
+  canvas.height = h*2;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(2,2);
+  ctx.imageSmoothingQuality = 'high';
 
-  // ── Series header ────────────────────────────────────────
-  ctx.textAlign = 'right';
-  ctx.font = '400 10px Inter, sans-serif'; ctx.fillStyle = muted;
-  ctx.fillText('FINAL FANTASY XIV', CRX, 28);
-  ctx.font = '600 13px Cinzel, serif'; ctx.fillStyle = gold;
-  ctx.fillText(CURRENT_SERIES.name || `Series ${CURRENT_SERIES.num}`, CRX, 44);
-
-  // ── Character name + meta ────────────────────────────────
-  ctx.textAlign = 'left';
-  let nameY = 68;
-  if (S.charTitle) { nameY = 74; }
-  ctx.font = '700 28px Cinzel, serif'; ctx.fillStyle = gold;
-  ctx.fillText(S.charName || 'Your Progress', CX, nameY);
-  if (S.charTitle) {
-    ctx.font = '400 11px Inter, sans-serif'; ctx.fillStyle = gold; ctx.globalAlpha = 0.7;
-    ctx.fillText(S.charTitle, CX, nameY - 25);
+  function box(x,y,width,height,radius,fill,opacity=1) {
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.roundRect(x,y,width,height,radius);
+    ctx.fill();
     ctx.globalAlpha = 1;
   }
-  const metaParts = [S.charWorld, S.charClass ? S.charClass + (S.charClassLevel ? ' Lv.' + S.charClassLevel : '') : null, S.charFC ? '‹' + S.charFC + '›' : null].filter(Boolean);
-  if (metaParts.length) {
-    ctx.font = '400 13px Inter, sans-serif'; ctx.fillStyle = muted;
-    ctx.fillText(metaParts.join('  ·  '), CX, nameY + 18);
+  function label(value,x,y,size,fill=ink,align='left',width=580,weight=600,family='Inter, sans-serif') {
+    ctx.font = weight+' '+size+'px '+family;
+    ctx.fillStyle = fill;
+    ctx.textAlign = align;
+    ctx.fillText(value,x,y,width);
+  }
+  function cover(image,x,y,width,height,[px,py]=[.5,.5]) {
+    const scale = Math.max(width/image.width,height/image.height);
+    const iw = image.width*scale, ih = image.height*scale;
+    ctx.drawImage(image,x+(width-iw)*px,y+(height-ih)*py,iw,ih);
+    image.close();
   }
 
-  hLine(100);
-
-  // ── Season progress bar ──────────────────────────────────
-  const pct = Math.min(1, st.seasonPct / 100);
-  ctx.font = '600 14px Inter, sans-serif'; ctx.fillStyle = text; ctx.textAlign = 'left';
-  ctx.fillText(`Level ${S.level}`, CX, 120);
-  ctx.font = '400 12px Inter, sans-serif'; ctx.fillStyle = muted;
-  ctx.fillText(`  →  Goal: Lv. ${S.goal}`, CX + 58, 120);
-  ctx.font = '700 13px Inter, sans-serif'; ctx.fillStyle = pct >= 1 ? grn : gold;
-  ctx.textAlign = 'right';
-  ctx.fillText(`${st.seasonPct.toFixed(1)}%`, CRX, 120);
-  ctx.textAlign = 'left';
-  const PBY = 130, PBH = 12;
-  ctx.beginPath(); ctxRoundRect(ctx, CX, PBY, PBW, PBH, 6);
-  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
-  if (pct > 0) {
-    ctx.beginPath(); ctxRoundRect(ctx, CX, PBY, Math.max(PBH, PBW * pct), PBH, 6);
-    ctx.fillStyle = pct >= 1 ? grn : gold; ctx.fill();
+  box(0,0,w,h,0,bg);
+  if (landscape) cover(landscape,0,0,w,h);
+  box(0,0,w,h,0,accent,.14);
+  const shade = ctx.createLinearGradient(0,0,0,h);
+  shade.addColorStop(0,'#070d2055');
+  shade.addColorStop(.4,'#070d2022');
+  shade.addColorStop(.73,'#070d20db');
+  shade.addColorStop(1,'#070d20fa');
+  box(0,0,w,h,0,shade);
+  box(left,0,w-left,h,0,bg,.96);
+  const center = left/2;
+  const white = '#ffffff', pale = '#e1e8fa';
+  function identity(value,y,size,fill=white,family) {
+    label(value,center,y,size,fill,'center',310,600,family);
   }
-
-  hLine(156);
-
-  // ── Stats row 1: pace & progress ────────────────────────
-  drawStatCols([
-    { lbl: 'Total XP',    val: fmt(st.totalXP) },
-    { lbl: 'XP to Goal',  val: st.xpRemain > 0 ? fmt(st.xpRemain) : '✓ Done!' },
-    { lbl: 'XP / Day',    val: st.xpPerDay ? fmt(st.xpPerDay) : '—' },
-    { lbl: 'Est. Finish', val: st.finishDate ? fmtD(st.finishDate) : (st.xpRemain === 0 ? '✓ Done!' : '—') },
-  ], 174, 193);
-
-  hLine(208);
-
-  // ── Status + pace summary ────────────────────────────────
-  if (st.makeIt) {
-    const statusMap = { done: ['🎉 Goal reached!', grn], yes: ['✓ On track!', grn], no: ['⚠ Behind pace', red] };
-    const [statusText, statusColor] = statusMap[st.makeIt] || ['—', muted];
-    ctx.font = '600 14px Inter, sans-serif'; ctx.fillStyle = statusColor; ctx.textAlign = 'left';
-    ctx.fillText(statusText, CX, 228);
-  }
-  if (st.xpPerDay && st.daysLeft > 0) {
-    ctx.font = '400 12px Inter, sans-serif'; ctx.fillStyle = muted; ctx.textAlign = 'right';
-    ctx.fillText(`${fmt(st.xpPerDay)} XP/day  ·  ${st.daysLeft} days left in series`, CRX, 228);
-  }
-
-  hLine(244);
-
-  // ── Stats row 2: requirements & timeline ─────────────────
-  drawStatCols([
-    { lbl: 'Min XP/Day Needed',   val: st.minXpPerDay ? fmt(st.minXpPerDay) : (st.xpRemain === 0 ? '✓ Done' : '—') },
-    { lbl: 'Days to Goal',        val: st.daysToGoal !== null ? st.daysToGoal + (st.daysToGoal === 1 ? ' day' : ' days') : (st.xpRemain === 0 ? '✓' : '—') },
-    { lbl: 'Days Elapsed',        val: st.elapsed + (st.elapsed === 1 ? ' day' : ' days') },
-    { lbl: 'Days Left in Series', val: st.daysLeft + (st.daysLeft === 1 ? ' day' : ' days') },
-  ], 264, 282);
-
-  hLine(298);
-
-  // ── Series timeline bar ──────────────────────────────────
-  ctx.font = '400 10px Inter, sans-serif'; ctx.fillStyle = muted; ctx.textAlign = 'left';
-  ctx.fillText('SERIES TIMELINE', CX, 316);
-  if (CURRENT_SERIES.patch) {
-    ctx.textAlign = 'right';
-    ctx.fillText(CURRENT_SERIES.patch, CRX, 316);
-  }
-  const TBY = 324, TBH = 10, seriesPct = Math.min(1, st.seriesPct / 100);
-  ctx.beginPath(); ctxRoundRect(ctx, CX, TBY, PBW, TBH, 5);
-  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
-  if (seriesPct > 0) {
-    ctx.beginPath(); ctxRoundRect(ctx, CX, TBY, Math.max(TBH, PBW * seriesPct), TBH, 5);
-    ctx.fillStyle = purple; ctx.fill();
-  }
-  ctx.font = '400 10px Inter, sans-serif';
-  ctx.fillStyle = muted; ctx.textAlign = 'left';
-  ctx.fillText(fmtDS(CURRENT_SERIES.patchStart), CX, 348);
-  ctx.fillStyle = purple; ctx.textAlign = 'center';
-  ctx.fillText(`${st.seriesPct.toFixed(1)}% of series elapsed`, CX + PBW / 2, 348);
-  ctx.fillStyle = muted; ctx.textAlign = 'right';
-  ctx.fillText((CURRENT_SERIES.patchEndEstimated ? '~' : '') + fmtDS(CURRENT_SERIES.patchEnd), CRX, 348);
-
-  hLine(362);
-
-  // ── Milestone rewards strip ──────────────────────────────
-  const msEarned = milestones.filter(r => r.level <= S.level).length;
-
-  ctx.font = '400 10px Inter, sans-serif'; ctx.fillStyle = muted; ctx.textAlign = 'left';
-  ctx.fillText('MILESTONE REWARDS', CX, 378);
-  // earned counter (right-aligned)
-  ctx.textAlign = 'right';
-  ctx.fillStyle = msEarned === milestones.length ? grn : gold;
-  ctx.fillText(`${msEarned} / ${milestones.length} earned`, CRX, 378);
-
-  if (milestones.length === 0) {
-    ctx.font = '600 13px Inter, sans-serif'; ctx.fillStyle = muted; ctx.textAlign = 'left';
-    ctx.fillText('No milestone data', CX, 428);
+  const serif = 'Cinzel, Georgia, serif';
+  box(99,26,152,30,15,'#091125',.78);
+  identity('✦  A E T H E R L O G',46,12,white,serif);
+  // Match the dashboard's square crop and standing portrait transform.
+  box(63,81,224,224,112,white,.7);
+  box(65,83,220,220,110,'#10192b');
+  if (face.image) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(center,193,106,0,Math.PI*2);
+    ctx.clip();
+    ctx.translate(69,87);
+    if (face.standing) {
+      ctx.translate(106,212*.11);
+      ctx.scale(3.65,3.65);
+      ctx.translate(-106,-212*.11);
+    }
+    cover(face.image,0,0,212,212,face.position);
+    ctx.restore();
   } else {
-    const slotW = PBW / milestones.length;
-    milestones.forEach((r, i) => {
-      const earned = r.level <= S.level;
-      const rx = CX + i * slotW + slotW / 2;
-
-      ctx.globalAlpha = earned ? 1 : 0.35;
-
-      // Level pill
-      ctx.font = '700 11px Inter, sans-serif';
-      const lvTxt = `Lv.${r.level}`;
-      const lvW = ctx.measureText(lvTxt).width + 14;
-      ctx.fillStyle = earned ? `rgba(${goldRgb},0.25)` : `rgba(${goldRgb},0.1)`;
-      ctx.beginPath(); ctxRoundRect(ctx, rx - lvW / 2, 384, lvW, 17, 4); ctx.fill();
-      ctx.strokeStyle = earned ? `rgba(${goldRgb},0.6)` : `rgba(${goldRgb},0.25)`; ctx.lineWidth = 1;
-      ctx.beginPath(); ctxRoundRect(ctx, rx - lvW / 2, 384, lvW, 17, 4); ctx.stroke();
-      ctx.fillStyle = earned ? gold : muted; ctx.textAlign = 'center';
-      ctx.fillText(lvTxt, rx, 397);
-
-      // Icon image (or emoji fallback)
-      const ISZ = 30;
-      if (msImgs[i]) {
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(msImgs[i], rx - ISZ / 2, 406, ISZ, ISZ);
-        ctx.imageSmoothingEnabled = true;
-      } else {
-        ctx.font = '22px sans-serif';
-        ctx.fillText(r.icon, rx, 427);
-      }
-
-      ctx.globalAlpha = 1;
-
-      // Checkmark badge for earned
-      if (earned) {
-        const bR = 9;
-        ctx.fillStyle = grn;
-        ctx.beginPath(); ctx.arc(rx + 14, 408, bR, 0, Math.PI * 2); ctx.fill();
-        ctx.font = '700 11px Inter, sans-serif'; ctx.fillStyle = bg; ctx.textAlign = 'center';
-        ctx.fillText('✓', rx + 14, 412);
-      }
-
-      // Reward name
-      const shortName = r.name.length > 16 ? r.name.slice(0, 14) + '…' : r.name;
-      ctx.globalAlpha = earned ? 0.85 : 0.3;
-      ctx.font = '400 9.5px Inter, sans-serif'; ctx.fillStyle = earned ? text : muted;
-      ctx.textAlign = 'center';
-      ctx.fillText(shortName, rx, 446);
-      ctx.globalAlpha = 1;
-    });
+    const initials = player.charName?.split(/\s+/).map(part=>part[0]).join('').slice(0,2);
+    identity(initials || '✦',218,72,pale,serif);
   }
+  if (player.charTitle) identity(player.charTitle,339,14,pale);
+  identity(player.charName || 'My PvP Series',378,27,white,serif);
+  const job = player.charClass && player.charClass + (player.charClassLevel ? ' Lv. '+player.charClassLevel : '');
+  identity([player.charWorld,job].filter(Boolean).join('   ·   '),407,16,pale);
+  if (player.charFC) identity('‹ '+player.charFC+' ›',434,14,pale);
+  identity('FINAL FANTASY XIV',491,13,white,serif);
+  identity('Imagery © SQUARE ENIX',511,11,pale);
 
-  // ── Branding bar ─────────────────────────────────────────
-  ctx.fillStyle = `rgba(${goldRgb},0.6)`;
-  ctx.fillRect(0, H - 3, W, 3);
-  ctx.globalAlpha = 0.6;
-  ctx.font = '400 10px Inter, sans-serif'; ctx.fillStyle = muted; ctx.textAlign = 'right';
-  ctx.fillText(location.hostname || 'ffxiv-series-tracker', CRX, H - 10);
-  ctx.globalAlpha = 1;
+  const done = stats.xpRemain === 0;
+  const status = done ? 'Goal reached' : !stats.daysLeft ? 'Series ended' :
+    stats.makeIt === 'yes' ? 'On track' : stats.makeIt === 'no' ? 'Behind pace' : 'Starting out';
+  const tone = done || status === 'On track' ? color('green') : status === 'Behind pace' ? color('red') : accent;
+  label('P V P    /    '+series.name.toUpperCase(),385,49,15,accent,'left',380);
+  box(825,25,140,36,18,tone,.14);
+  label(status,895,48,15,tone,'center',126);
+  label('Level '+player.level,385,112,38,ink,'left',250,700,serif);
+  label('Goal  ·  Lv. '+player.goal,965,108,19,ink,'right');
+  box(385,134,580,15,8,ink,.13);
+  const length = 580*stats.seasonPct/100;
+  if (length > 0) box(385,134,length,15,8,done ? tone : accent);
+  label(fmt(stats.totalXP)+' / '+fmt(stats.goalXP)+' XP',385,180,17);
+  label(stats.seasonPct.toFixed(1)+'%',965,180,18,accent,'right');
 
-  // ── Show preview modal ───────────────────────────────────
-  canvas.toBlob(blob => {
+  const metrics = [
+    ['XP TO GOAL',fmt(stats.xpRemain)],
+    ['XP / DAY NEEDED',stats.minXpPerDay ? fmt(stats.minXpPerDay) : done ? '0' : '—'],
+    ['DAYS LEFT',String(stats.daysLeft)]
+  ];
+  metrics.forEach(([title,value],i) => {
+    const x = 385+i*197;
+    box(x,207,186,86,14,panel);
+    box(x,207,186,86,14,accent,.08);
+    label(title,x+93,235,12,ink,'center');
+    label(value,x+93,272,26,accent,'center',170,700);
+  });
+  label('MILESTONE REWARDS',385,337,14,gold);
+  label(milestones.filter(r=>r.level<=player.level).length+' / '+milestones.length+' earned',965,337,14,ink,'right');
+  milestones.forEach((reward,i) => {
+    const slot = 590/milestones.length;
+    const x = 385+i*slot, mid = x+(slot-10)/2;
+    const earned = reward.level <= player.level;
+    box(x,353,slot-10,106,13,earned ? gold : ink,earned ? .13 : .05);
+    ctx.globalAlpha = earned ? 1 : .45;
+    if (icons[i]) {
+      ctx.drawImage(icons[i],mid-26,365,52,52);
+      icons[i].close();
+    } else label(reward.icon || '✦',mid,404,30,ink,'center');
+    ctx.globalAlpha = 1;
+    label((earned ? '✓  ' : '')+'Lv. '+reward.level,mid,444,15,earned ? gold : ink,'center',slot-14);
+  });
+  const next = stats.nextSpecial;
+  label(next ? 'Next  ·  '+next.name : 'All milestones reached',385,503,14,ink,'left',350);
+  label((series.patchEndEstimated ? 'Est. end  ' : 'Ends  ')+fmtDS(series.patchEnd),965,503,14,accent,'right',215);
+  return new Promise(resolve => canvas.toBlob(resolve,'image/png'));
+}
+
+let cardFileName;
+async function generateCharCard() {
+  const btn = document.getElementById('btn-char-card');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  btn.querySelector('span').textContent = 'Generating…';
+  try {
+    const player = {...S};
+    const blob = await renderSeriesCard(player,computeStats(),CURRENT_SERIES,REWARDS.filter(r=>r.milestone));
+    if (!blob) throw new Error('PNG unavailable');
+    closeCardPreview();
     _cardBlob = blob;
-    const previewUrl = URL.createObjectURL(blob);
-    const img = document.getElementById('card-preview-img');
-    // Revoke previous blob URL if any
-    if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
-    img.src = previewUrl;
+    cardFileName = 'Aetherlog-Series-'+(player.charName || 'progress').replace(/[^\p{L}\p{N}-]+/gu,'-')+'.png';
+    document.getElementById('card-preview-img').src = URL.createObjectURL(blob);
     document.getElementById('card-preview-overlay').style.display = 'flex';
-    if (btn) { btn.disabled = false; btn.textContent = '🎴 Create Character Card'; }
-  }, 'image/png');
+  } catch {
+    showToast('Could not create the card. Please try again.');
+  } finally {
+    btn.disabled = false;
+    btn.querySelector('span').textContent = 'Create Character Card';
+  }
 }
 
 function closeCardPreview(e) {
@@ -1212,8 +1024,7 @@ function downloadCardImage() {
   if (!_cardBlob) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(_cardBlob);
-  const safeName = (S.charName || 'progress').replace(/\s+/g, '-').replace(/[^a-zA-Z0-9\-]/g, '');
-  a.download = `ffxiv-series-${safeName}.png`;
+  a.download = cardFileName;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
@@ -1258,7 +1069,12 @@ function clearCharacter() {
   if (wCustom) wCustom.value = '';
   const lookupResult = document.getElementById('char-lookup-result');
   if (lookupResult) lookupResult.innerHTML = '';
-  persist(); render(); renderPortraitBg(); renderCharSwitcher();
+  persist(); render(); renderPlayerCard(); renderCharSwitcher();
+}
+
+function setCharacterDetails(open) {
+  document.querySelector('.char-card-section').classList.toggle('open',open);
+  document.querySelector('.char-card-header').setAttribute('aria-expanded',String(open));
 }
 
 function renderCharDisplay() {
@@ -1288,8 +1104,7 @@ function _seriesRefreshChar() {
     const opts = Array.from(wSel.options).map(o => o.value);
     if (opts.includes(S.charWorld)) { wSel.value = S.charWorld; onWorldSelectChange(); }
   }
-  const section = document.querySelector('.char-card-section');
-  if (section && !section.classList.contains('open')) section.classList.add('open');
+  setCharacterDetails(true);
   lookupCharacter(true);
 }
 
@@ -1516,14 +1331,13 @@ function applyLookupResult(name, server, lodestoneId, avatarUrl) {
   saveCharExt();
   persist();
   renderCharDisplay();
-  renderPortraitBg();
+  renderPlayerCard();
   showToast(`Character set: ${name}`);
   saveToCloud();
   // If portrait or avatar are still missing, fetch them now (char page fetch may have failed during lookup)
   if (!S.charPortrait || !S.charAvatar) fetchPortraitByLodestoneId(lodestoneId);
   // Collapse the lookup section after successful use
-  const charSection = document.querySelector('.char-card-section');
-  if (charSection) charSection.classList.remove('open');
+  setCharacterDetails(false);
 }
 
 
@@ -1918,7 +1732,7 @@ window.addEventListener('load', async () => {
   const charHeader = document.querySelector('.char-card-section .char-card-header');
   if (charHeader) {
     charHeader.addEventListener('click', () => {
-      charHeader.closest('.char-card-section').classList.toggle('open');
+      setCharacterDetails(charHeader.getAttribute('aria-expanded') !== 'true');
     });
   }
 
@@ -1970,7 +1784,7 @@ function renderPluginOptions() {
   const options = document.getElementById('series-plugin-options');
   options.replaceChildren();
   options.hidden = true;
-  const visible = _cloudUser && !_viewingShare && _cloudChars.length;
+  const visible = _cloudUser && !_viewingShare && _cloudChars.some(c => c.plugin);
   document.getElementById('refresh-plugin').style.display = visible ? 'inline-flex' : 'none';
   if (!visible || seriesSnapshot()) return;
   for (const char of _cloudChars.filter(c => c.plugin?.pvp?.series === CURRENT_SERIES.num)) {
@@ -2005,7 +1819,7 @@ async function syncCloudCharacters(selectIfEmpty = false) {
         S.xp = p.xp;
         document.getElementById('inp-level').value = S.level;
         document.getElementById('inp-xp').value = S.xp;
-        recordXPHist();
+        xpActivity.record();
         persist();
         render();
       }
@@ -2029,7 +1843,7 @@ async function syncCloudCharacters(selectIfEmpty = false) {
         if (!S.charFC         && rec.lodestoneFC)           { S.charFC          = rec.lodestoneFC;          changed = true; }
         if (!S.charClass      && rec.lodestoneClass)        { S.charClass       = rec.lodestoneClass;       changed = true; }
         if (!S.charClassLevel && rec.lodestoneClassLevel)   { S.charClassLevel  = rec.lodestoneClassLevel;  changed = true; }
-        if (changed) { saveCharExt(); renderCharDisplay(); renderPortraitBg(); }
+        if (changed) { saveCharExt(); renderCharDisplay(); renderPlayerCard(); }
       }
     }
     return true;
@@ -2080,7 +1894,7 @@ async function loadCloudCharacter(lodestoneId, silent = false) {
   s.charClassLevel = char.lodestoneClassLevel || (extMatch ? ext.clsLv : null) || null;
   S = s;
   _viewingShare = false;
-  if (seriesSnapshot()) recordXPHist();
+  if (seriesSnapshot()) xpActivity.record();
   document.getElementById('inp-level').value      = S.level;
   document.getElementById('inp-xp').value         = S.xp;
   document.getElementById('inp-goal').value        = S.goal;
@@ -2186,6 +2000,7 @@ function renderAuthUI(user) {
         Logout
       </button>
     </div>`;
+  addConnectionShortcut(user,document.getElementById('profile-menu'));
   renderCharSwitcher();
 }
 

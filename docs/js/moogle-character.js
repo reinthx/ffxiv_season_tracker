@@ -170,7 +170,7 @@ function clearCharacter() {
 function renderCharDisplay() {
   const el = document.getElementById('mog-char-display');
   if (!el) return;
-  if (typeof renderTomesPortraitBg === 'function') renderTomesPortraitBg();
+  renderMooglePlayer();
   const hasCollectibles = EVENT && (EVENT.shop || []).some(i => i.unique && i.collectId != null && COLLECT_CATEGORY_MAP[i.category]);
   const collectBtn = (CHAR.lodestoneId && hasCollectibles)
     ? `<button class="btn btn-outline" id="btn-check-collect" style="padding:3px 8px;font-size:10px;flex-shrink:0;" title="Auto-mark items you already own via FFXIV Collect" onclick="checkCollectedViaFFXIVCollect()">🔍 Check owned</button>

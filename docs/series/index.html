@@ -9,8 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/tracker.css">
 </head>
-<body>
+<body class="tracker" data-section="series">
 
 <div class="page-wrap">
 
@@ -21,8 +22,7 @@
     </div>
     <div id="header-theme-controls" style="position:absolute; top:0; right:0; display:flex; align-items:center; gap:8px;"></div>
     <div class="page-eyebrow"><a class="aetherlog-home" href="/"><img src="/aetherlog.svg" width="28" height="28" alt="">Aetherlog</a></div>
-    <h1 class="font-cinzel" style="font-size:clamp(1.8rem,5vw,3rem); font-weight:700; color:var(--gold); margin-bottom:6px; line-height:1.1;">Series Tracker</h1>
-    <p style="color:var(--text-muted); font-size:0.83rem;">PvP Series (Malmstone) progress tracker — rewards, XP rate &amp; series timeline</p>
+    <h1>Series Tracker</h1>
     <div id="site-nav"></div>
   </header>
 
@@ -33,7 +33,6 @@
         <span class="font-cinzel" id="banner-series-name" style="color:var(--gold); font-size:0.95rem; font-weight:600;">Series 10</span>
         <span id="banner-patch" style="color:var(--text-muted); font-size:0.82rem; margin-left:10px;">Patch 7.4</span>
       </div>
-      <div id="banner-dates" style="font-size:0.8rem; color:var(--text-muted);">Dec 16, 2025 → Apr 28, 2026</div>
       <div style="display:flex; gap:16px; font-size:0.82rem;">
         <!-- <span><span id="banner-elapsed" style="color:var(--text); font-weight:600;">—</span> <span style="color:var(--text-muted);">days elapsed</span></span> -->
         <span><span id="banner-remain" style="color:var(--gold); font-weight:600;">—</span> <span style="color:var(--text-muted);">days left</span></span>
@@ -70,17 +69,60 @@
   <!-- ══ TRACKER TAB ═════════════════════════════════════════ -->
   <div id="tab-tracker-content">
 
+  <section class="tracker-hero" aria-label="PvP progress">
+    <div class="tracker-player">
+      <div class="tracker-portrait" id="series-portrait"><span>✦</span><img hidden alt="" referrerpolicy="no-referrer"></div>
+      <div class="tracker-name">
+        <div class="tracker-eyebrow" id="series-title">PvP Series</div>
+        <h2 id="series-player">Your progress</h2>
+        <div id="series-world"></div>
+        <div id="series-level"></div>
+      </div>
+    </div>
+    <div class="tracker-meters">
+      <div class="meter-caption"><span>Series goal</span><strong id="season-pct"></strong></div>
+      <div class="progress-track"><div class="progress-fill" id="season-bar"></div></div>
+      <div class="meter-legend"><span id="season-xp-label"></span><span id="season-goal-label"></span></div>
+      <div class="meter-caption"><span id="lv-label"></span><strong id="level-pct"></strong></div>
+      <div class="progress-track"><div class="progress-fill" id="level-bar"></div></div>
+      <div class="meter-legend"><span id="level-xp-label"></span><span id="lv-next-label"></span></div>
+    </div>
+  </section>
+  <!-- ══ STAT GRID ════════════════════════════════════════ -->
+  <div class="grid-4-col" style="margin-bottom:18px;">
+    <div class="stat-card"><div class="stat-label">Total XP Earned</div><div class="stat-value" id="s-total-xp" style="color:var(--gold);">0</div></div>
+    <div class="stat-card"><div class="stat-label">XP to Goal</div><div class="stat-value" id="s-xp-rem">—</div></div>
+    <div class="stat-card"><div class="stat-label" id="s-xp-day-label">Avg XP / Day</div><div class="stat-value" id="s-xp-day" style="color:var(--blue);">—</div></div>
+    <div class="stat-card"><div class="stat-label">Min XP / Day Needed</div><div class="stat-value" id="s-min-xp-day" style="color:var(--yellow);">—</div></div>
+    <div class="stat-card"><div class="stat-label">Days Left in Series</div><div class="stat-value" id="s-days-left">—</div></div>
+    <div class="stat-card"><div class="stat-label">Days to Goal</div><div class="stat-value" id="s-days-goal">—</div></div>
+    <div class="stat-card"><div class="stat-label">Est. Completion</div><div class="stat-value" id="s-completion" style="font-size:0.95rem; color:var(--green);">—</div></div>
+    <div class="stat-card"><div class="stat-label">Will You Make It?</div><div class="stat-value" id="s-make-it" style="font-size:1rem;">—</div></div>
+  </div>
+
   <!-- ══ SETUP PANEL ═════════════════════════════════════ -->
   <div class="card" id="progress-card" style="margin-bottom:18px; position:relative; overflow:hidden;">
-    <div id="progress-portrait-bg"></div>
-    <div style="position:relative; z-index:1;">
-    <div class="card-header-row">
-      <div class="section-title">Your Progress</div>
+    <div class="settings-heading">
+      <div id="manual-heading" class="section-title bare">Progress settings</div>
+      <button type="button" id="settings-toggle" aria-controls="progress-settings" aria-expanded="false" hidden>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+        Progress settings
+        <span>Managed by plugin</span>
+      </button>
       <button id="refresh-plugin" type="button" class="btn btn-ghost" style="display:none;font-size:11px" onclick="refreshSeriesPlugin()">Refresh plugin data</button>
+      <div class="series-actions share-actions">
+      <button class="btn btn-outline" onclick="shareURL()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14l4-4m-3-3 2-2a5 5 0 0 1 7 7l-3 3M13 17l-2 2a5 5 0 0 1-7-7l3-3"/></svg>Copy Share Link
+      </button>
+      <button id="btn-char-card" class="btn btn-outline" onclick="generateCharCard()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M5 16q4-5 8 0m2-6h4m-4 4h3"/></svg><span>Create Character Card</span>
+      </button>
+      </div>
     </div>
+    <div id="progress-settings">
     <div id="series-plugin-status" hidden style="font-size:12px;color:var(--text-muted);margin-bottom:12px"></div>
     <div id="series-plugin-options" hidden style="margin-bottom:12px"></div>
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:13px; margin-bottom:16px;">
+    <div class="progress-fields">
       <div>
         <label class="field-label">Current Level</label>
         <input type="number" id="inp-level" min="1" max="50" value="1">
@@ -99,22 +141,19 @@
       </div>
     </div>
     <div style="font-size:11px; color:var(--text-muted); margin-bottom:12px;">
-      Leave <em>Tracking Start</em> blank to calculate XP/day from the patch release date.
-      Set it to when <em>you</em> started playing the series for a more accurate rate.
+      Leave the start date blank to calculate daily XP from patch day.
     </div>
 
     <!-- Character card section -->
     <div class="char-card-section" style="margin-bottom:12px;">
-      <div class="char-card-header">
+      <button type="button" class="char-card-header" aria-expanded="false" aria-controls="series-character-details">
         <em class="char-toggle-icon">▶</em>
-        <span class="font-cinzel" style="font-size:0.82rem; letter-spacing:0.06em;">Link Your Character</span>
-        <span style="font-size:10px; color:var(--text-muted); font-weight:400; margin-left:2px;">— Lodestone lookup, portrait &amp; class</span>
-      </div>
-      <!-- Character display (shown when linked, populated by renderCharBadge) -->
-      <div id="char-display" class="char-badge" style="display:none;"></div>
-      <div class="char-card-body">
+        <span id="series-character-label">Link your character</span>
+      </button>
+      <div class="char-card-body" id="series-character-details">
+        <div id="char-display" class="char-badge" style="display:none;"></div>
         <p style="font-size:11px; color:var(--text-muted); margin-bottom:12px; line-height:1.6;">
-          Link your Lodestone character to show your full-body portrait, active job, and a direct profile link in your share URL.
+          Link your Lodestone character to show your portrait, active job, and a direct profile link in your share URL.
         </p>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
           <div>
@@ -142,52 +181,15 @@
       </div>
     </div>
 
-    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-      <button class="btn btn-gold" onclick="applyProgress()">Update Progress</button>
-      <button class="btn btn-outline" onclick="shareURL()">📋 Copy Share Link</button>
-      <button class="btn btn-danger" onclick="resetAll()">Reset</button>
-      <span style="font-size:11px; color:var(--text-muted); margin-left:2px;">
-        Press <kbd style="background:var(--input-bg); border:1px solid var(--border); border-radius:3px; padding:1px 5px; font-size:10px; color:var(--text);">Enter</kbd> in any field to update
-      </span>
-      <button id="btn-char-card" class="btn btn-outline" style="margin-left:auto; font-size:12px; padding:6px 14px; white-space:nowrap;" onclick="generateCharCard()">🎴 Create Character Card</button>
+    <div class="series-actions">
+      <button class="btn btn-gold" onclick="applyProgress()" title="Press Enter in a progress field to update">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Update Progress
+      </button>
+      <button class="btn btn-danger" onclick="resetAll()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Reset
+      </button>
     </div>
-    </div><!-- /z-index wrapper -->
-  </div>
-
-  <!-- ══ PROGRESS BARS ═══════════════════════════════════ -->
-  <div class="grid-2-col" style="margin-bottom:18px;">
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;">
-        <div class="section-title bare small">Season Progress</div>
-        <span id="season-pct" style="font-size:1.4rem; font-weight:700; color:var(--gold);">0%</span>
-      </div>
-      <div class="progress-track" style="margin-bottom:7px;"><div class="progress-fill" id="season-bar" style="width:0%"></div></div>
-      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted);">
-        <span>Lv. 1</span><span id="season-xp-label">0 / 0 XP</span><span id="season-goal-label">Goal: Lv. 25</span>
-      </div>
-    </div>
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;">
-        <div class="section-title bare small">Current Level</div>
-        <span id="level-pct" style="font-size:1.4rem; font-weight:700; color:var(--blue);">0%</span>
-      </div>
-      <div class="progress-track" style="margin-bottom:7px;"><div class="progress-fill pf-blue" id="level-bar" style="width:0%"></div></div>
-      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted);">
-        <span id="lv-label">Level 1</span><span id="level-xp-label">0 / 2,000 XP</span><span id="lv-next-label">→ Level 2</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- ══ STAT GRID ════════════════════════════════════════ -->
-  <div class="grid-4-col" style="margin-bottom:18px;">
-    <div class="stat-card"><div class="stat-label">Total XP Earned</div><div class="stat-value" id="s-total-xp" style="color:var(--gold);">0</div></div>
-    <div class="stat-card"><div class="stat-label">XP to Goal</div><div class="stat-value" id="s-xp-rem">—</div></div>
-    <div class="stat-card"><div class="stat-label" id="s-xp-day-label">Avg XP / Day</div><div class="stat-value" id="s-xp-day" style="color:var(--blue);">—</div></div>
-    <div class="stat-card"><div class="stat-label">Min XP / Day Needed</div><div class="stat-value" id="s-min-xp-day" style="color:var(--yellow);">—</div></div>
-    <div class="stat-card"><div class="stat-label">Days Left in Series</div><div class="stat-value" id="s-days-left">—</div></div>
-    <div class="stat-card"><div class="stat-label">Days to Goal</div><div class="stat-value" id="s-days-goal">—</div></div>
-    <div class="stat-card"><div class="stat-label">Est. Completion</div><div class="stat-value" id="s-completion" style="font-size:0.95rem; color:var(--green);">—</div></div>
-    <div class="stat-card"><div class="stat-label">Will You Make It?</div><div class="stat-value" id="s-make-it" style="font-size:1rem;">—</div></div>
+    </div><!-- /progress-settings -->
   </div>
 
   <!-- ══ CATCH-UP SECTION (shown when behind pace) ════════ -->
@@ -245,17 +247,38 @@
     </div>
   </div>
 
-  <!-- ══ XP HISTORY SPARKLINE ════════════════════════════ -->
-  <div class="card" id="xp-sparkline-section" style="margin-bottom:18px; display:none;">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <div class="section-title bare small">XP History</div>
-      <span id="spk-current-xp" style="font-size:12px; font-weight:700; color:var(--gold);">—</span>
+  <section id="xp-activity" hidden aria-label="XP history and PvP activity">
+    <div class="activity-top">
+      <h2>XP History</h2>
+      <select id="xp-range" aria-label="History range">
+        <option value="7">7 days</option>
+        <option value="30" selected>30 days</option>
+        <option value="0">Full series</option>
+      </select>
     </div>
-    <div id="xp-sparkline" style="width:100%; height:80px;"></div>
-    <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); margin-top:4px;">
-      <span id="spk-start-date">—</span><span id="spk-end-date">—</span>
+    <div class="activity-cards">
+      <div class="card">
+        <div class="activity-top">
+          <div class="xp-switch">
+            <button type="button" aria-pressed="true" id="xp-daily">Daily XP</button>
+            <button type="button" aria-pressed="false" id="xp-total">Series progress</button>
+          </div>
+          <strong id="xp-summary"></strong>
+        </div>
+        <div id="xp-plot"></div>
+        <div class="xp-dates"><span id="xp-start"></span><span id="xp-end"></span></div>
+        <div id="xp-stats"></div>
+        <p id="xp-pace"></p>
+      </div>
+      <div class="card">
+        <div class="activity-top"><h3>Activity</h3><span id="xp-active"></span></div>
+        <div id="xp-calendar" aria-label="Daily activity"></div>
+        <div class="xp-legend"><span>15:00 UTC reset</span><i></i>Unknown<i class="zero"></i>0 XP<i class="gain"></i>Gain</div>
+        <div class="activity-top"><h3 id="xp-log-title">History</h3><button id="xp-all" type="button" hidden>All days</button></div>
+        <div id="xp-log" aria-live="polite"></div>
+      </div>
     </div>
-  </div>
+  </section>
 
   <!-- ══ REWARDS GRID ═════════════════════════════════════ -->
   <div class="card" style="margin-bottom:18px;">
@@ -302,6 +325,7 @@
   </div>
 </div>
 
+<div class="art-credit">FINAL FANTASY XIV imagery © SQUARE ENIX</div>
 <div id="site-version" style="display:none; text-align:center; font-size:10px; color:var(--text-muted); opacity:0.75; padding:0 16px 16px;"></div>
 <div id="toast"></div>
 <canvas id="confetti-canvas"></canvas>
@@ -313,7 +337,7 @@
       <img id="card-preview-img" src="" alt="Character card" style="width:100%; max-width:900px; border-radius:6px; display:block;">
     </div>
     <div class="card-preview-actions" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-      <span class="card-hint-text" style="font-size:11px; color:var(--text-muted); flex:1;">Right-click the image to save, or use the buttons →</span>
+      <span class="card-hint-text" style="font-size:12px; color:var(--text-muted); flex:1;">Aetherlog · 2000 × 1080 PNG</span>
       <button class="btn btn-outline" style="font-size:12px; padding:6px 14px;" onclick="closeCardPreview()">✕ Close</button>
       <button id="card-copy-btn" class="btn btn-outline" style="font-size:12px; padding:6px 14px;" onclick="copyCardImage()">📋 Copy Image</button>
       <button id="card-download-btn" class="btn btn-gold" style="font-size:12px; padding:6px 14px;" onclick="downloadCardImage()">⬇ Download PNG</button>
@@ -325,6 +349,8 @@
 <script src="../js/shared-character.js"></script>
 <script src="../js/site-nav.js"></script>
 <script src="../js/site-header.js"></script>
+<script src="../js/tracker-portrait.js"></script>
+<script src="../js/xp-activity.js" defer></script>
 <script src="../js/series.js" defer></script>
 </body>
 </html>

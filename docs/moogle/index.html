@@ -9,8 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/tracker.css">
 </head>
-<body>
+<body class="tracker" data-section="moogle">
 
 <div class="page-wrap">
 
@@ -21,31 +22,35 @@
     </div>
     <div id="header-theme-controls" style="position:absolute; top:0; right:0; display:flex; align-items:center; gap:8px;"></div>
     <div class="page-eyebrow"><a class="aetherlog-home" href="/"><img src="/aetherlog.svg" width="28" height="28" alt="">Aetherlog</a></div>
-    <h1 class="font-cinzel" style="font-size:clamp(1.8rem,5vw,3rem); font-weight:700; color:var(--gold); margin-bottom:6px; line-height:1.1;">Moogle Tome Tracker</h1>
+    <h1>Moogle Tome Tracker</h1>
     <p style="color:var(--text-muted); font-size:0.83rem;">Moogle Treasure Trove — wishlist, farming routes &amp; challenge objectives</p>
     <div id="site-nav"></div>
   </header>
 
   <!-- ══ EVENT BANNER ════════════════════════════════════ -->
-  <div class="series-banner" id="event-banner" style="display:none;">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-      <div>
-        <span class="font-cinzel" id="banner-event-name" style="color:var(--gold); font-size:0.95rem; font-weight:600;"></span>
-        <span id="banner-tome-type" style="color:var(--text-muted); font-size:0.82rem; margin-left:10px;"></span>
+  <div id="event-banner" style="display:none;">
+    <section class="tracker-hero" aria-label="Treasure Trove progress">
+      <div class="tracker-player">
+        <div class="tracker-portrait" id="moogle-portrait"><span>✦</span><img hidden alt="" referrerpolicy="no-referrer"></div>
+        <div class="tracker-name">
+          <div class="tracker-eyebrow" id="banner-event-name"></div>
+          <h2 id="moogle-player">Your progress</h2>
+          <div id="moogle-world"></div>
+          <div id="moogle-wallet"></div>
+          <div id="banner-tome-type"></div>
+        </div>
       </div>
-      <div id="banner-dates" style="font-size:0.8rem; color:var(--text-muted);"></div>
-      <div style="display:flex; gap:16px; font-size:0.82rem;">
-        <span><span id="banner-days-left" style="color:var(--gold); font-weight:600;">—</span> <span style="color:var(--text-muted);">days left</span></span>
+      <div class="tracker-meters">
+        <div class="meter-caption"><span>Wishlist tomes</span><strong id="moogle-funded"></strong></div>
+        <div class="progress-track"><div class="progress-fill" id="moogle-funding-bar"></div></div>
+        <div class="meter-legend" id="moogle-funding-detail"></div>
+        <div class="meter-caption"><span>Event timeline</span><strong><span id="banner-days-left"></span> days left</strong></div>
+        <div class="progress-track"><div class="progress-fill pf-purple" id="event-timeline-bar"></div></div>
+        <div class="meter-legend">
+          <span id="banner-event-start-label"></span><span id="banner-event-pct-label"></span><span id="banner-event-end-label"></span>
+        </div>
       </div>
-    </div>
-    <div class="progress-track thin">
-      <div class="progress-fill pf-purple" id="event-timeline-bar" style="width:0%"></div>
-    </div>
-    <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-muted); margin-top:5px;">
-      <span id="banner-event-start-label">—</span>
-      <span id="banner-event-pct-label" style="color:var(--purple);">—% elapsed</span>
-      <span id="banner-event-end-label">—</span>
-    </div>
+    </section>
   </div>
 
 <div id="data-load-error" class="error-banner"></div>
@@ -108,126 +113,114 @@
         </div>
       </div>
 
-      <!-- Your Tomes panel (summary stats + portrait flair) -->
-      <div class="card" style="margin-bottom:18px; position:relative; overflow:hidden;">
-        <div id="tomes-portrait-bg"></div>
-        <div style="position:relative; z-index:1;">
-          <div style="display:grid; grid-template-columns:1fr auto 1fr; align-items:center; margin-bottom:14px;">
-            <div class="section-title bare">Your Tomes</div>
-            <button id="w-tome-action" class="btn btn-ghost" style="font-size:11px; padding:4px 10px;" onclick="switchTab('farm')">⚡ Update tomes →</button>
-            <div></div>
-          </div>
-          <!-- Active weekly challenges widget -->
-          <div id="w-active-weeklies" style="margin-bottom:14px; display:flex; flex-direction:column; gap:6px;"></div>
-          <div class="grid-4-col" style="margin-bottom:10px;">
-            <div class="stat-card"><div class="stat-label">Tomes on Hand</div><div class="stat-value" id="w-tomes-current" style="color:var(--gold);">0</div></div>
-            <div class="stat-card"><div class="stat-label">Wishlist Cost</div><div class="stat-value" id="w-tomes-needed">—</div></div>
-            <div class="stat-card"><div class="stat-label">Still Needed</div><div class="stat-value" id="w-tomes-remaining" style="color:var(--yellow);">—</div></div>
-            <div class="stat-card"><div class="stat-label">Items Purchased</div><div class="stat-value" id="w-items-purchased" style="color:var(--green);">0</div></div>
-          </div>
-          <!-- Projected earnings + pace — hidden until wishlist has items -->
-          <div id="w-projections" style="display:none; padding-top:10px; border-top:1px solid var(--border); flex-wrap:wrap; gap:10px; align-items:flex-start; justify-content:center;">
-            <div class="stat-card" style="flex:1; min-width:160px; text-align:center;" title="Bonus tomes from challenges you haven't completed yet (active/past weeks + all non-weekly tasks)">
-              <div class="stat-label">Projected from Challenges</div>
-              <div style="display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; justify-content:center;">
-                <div class="stat-value" id="w-projected-challenges" style="color:var(--purple);">—</div>
-                <div id="w-after-challenges" style="font-size:11px; color:var(--text-muted);"></div>
-              </div>
-            </div>
-            <div class="stat-card" id="w-pace-card" style="flex:1; min-width:160px; text-align:center;" title="Tomes needed per remaining week from duties (after challenges)">
-              <div class="stat-label">Needed / Week from Duties</div>
-              <div style="display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; justify-content:center;">
-                <div class="stat-value" id="w-pace" style="color:var(--blue);">—</div>
-                <div id="w-weeks-left" style="font-size:11px; color:var(--text-muted);"></div>
-              </div>
-            </div>
-            <div id="w-token-status" style="display:none; flex-basis:100%; text-align:center; font-size:12px; padding-top:2px;"></div>
-          </div>
+      <section id="wishlist-summary" class="card" aria-labelledby="wishlist-heading">
+        <div class="shop-heading">
+          <h2 id="wishlist-heading">Wishlist plan</h2>
+          <button id="w-tome-action" class="btn btn-outline" onclick="switchTab('farm')">Update tomes →</button>
         </div>
-      </div>
+        <div class="grid-4-col">
+          <div class="stat-card"><div class="stat-label">Tomes on hand</div><div class="stat-value" id="w-tomes-current">0</div></div>
+          <div class="stat-card"><div class="stat-label">Wishlist cost</div><div class="stat-value" id="w-tomes-needed">—</div></div>
+          <div class="stat-card"><div class="stat-label">Still needed</div><div class="stat-value" id="w-tomes-remaining">—</div></div>
+          <div class="stat-card"><div class="stat-label">Items purchased</div><div class="stat-value" id="w-items-purchased">0</div></div>
+        </div>
+        <div id="w-projections" style="display:none">
+          <div>Challenge rewards <strong id="w-projected-challenges"></strong> <span id="w-after-challenges"></span></div>
+          <div id="w-pace-card">Duty target <strong id="w-pace"></strong> <span id="w-weeks-left"></span></div>
+          <div id="w-token-status"></div>
+        </div>
+        <details>
+          <summary>Available challenges</summary>
+          <div id="w-active-weeklies"></div>
+        </details>
+      </section>
 
-      <!-- Category filter -->
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;" id="shop-category-filters"></div>
-
-      <!-- Shop grid -->
-      <div class="card" style="margin-bottom:18px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <div class="section-title bare">Shop Items</div>
-          <span style="font-size:11px; color:var(--text-muted);">Click any item to preview · Use buttons to wishlist</span>
+      <section class="card" id="moogle-shop" aria-labelledby="shop-title">
+        <div class="shop-heading">
+          <h2 id="shop-title">Event shop</h2>
+          <span id="shop-count" role="status"></span>
+        </div>
+        <div id="shop-views" role="group" aria-label="Shop view">
+          <button data-view="all" aria-pressed="true">Shop <span></span></button>
+          <button data-view="wished" aria-pressed="false">Wishlist <span></span></button>
+          <button data-view="purchased" aria-pressed="false">Bought <span></span></button>
+          <button data-view="collected" aria-pressed="false">Owned <span></span></button>
+          <button data-view="ignored" aria-pressed="false">Ignored <span></span></button>
+        </div>
+        <div class="shop-tools">
+          <input type="search" id="shop-search" aria-label="Search shop" placeholder="Search items…" autocomplete="off">
+          <select id="shop-category" aria-label="Item category"></select>
+          <select id="shop-sort" aria-label="Sort items">
+            <option value="event">Shop order</option>
+            <option value="asc">Lowest cost</option>
+            <option value="desc">Highest cost</option>
+            <option value="name">Name A–Z</option>
+          </select>
         </div>
         <div id="shop-grid"></div>
-      </div>
+      </section>
 
     </div><!-- /tab-wishlist-content -->
 
     <!-- ══ FARMING TAB ═════════════════════════════════════ -->
     <div id="tab-farm-content" style="display:none;">
 
-      <!-- Your Tomes panel (farming tab copy) -->
-      <div class="card" style="margin-bottom:18px; position:relative; overflow:hidden;">
-        <div id="f-tomes-portrait-bg"></div>
-        <div style="position:relative; z-index:1;">
-          <div style="display:flex; justify-content:center; align-items:center; margin-bottom:14px;">
-            <div class="section-title bare">Your Tomes</div>
-          </div>
-          <div id="f-active-weeklies" style="margin-bottom:14px; display:flex; flex-direction:column; gap:6px;"></div>
-          <div class="grid-4-col" style="margin-bottom:10px;">
-            <div class="stat-card"><div class="stat-label">Tomes on Hand</div><div class="stat-value" id="f-tomes-current" style="color:var(--gold);">0</div></div>
-            <div class="stat-card"><div class="stat-label">Wishlist Cost</div><div class="stat-value" id="f-tomes-needed">—</div></div>
-            <div class="stat-card"><div class="stat-label">Still Needed</div><div class="stat-value" id="f-tomes-remaining" style="color:var(--yellow);">—</div></div>
-            <div class="stat-card"><div class="stat-label">Items Purchased</div><div class="stat-value" id="f-items-purchased" style="color:var(--green);">0</div></div>
-          </div>
-          <div id="f-projections" style="display:none; padding-top:10px; border-top:1px solid var(--border); flex-wrap:wrap; gap:10px; align-items:flex-start; justify-content:center;">
-            <div class="stat-card" style="flex:1; min-width:160px; text-align:center;">
-              <div class="stat-label">Projected from Challenges</div>
-              <div style="display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; justify-content:center;">
-                <div class="stat-value" id="f-projected-challenges" style="color:var(--purple);">—</div>
-                <div id="f-after-challenges" style="font-size:11px; color:var(--text-muted);"></div>
-              </div>
-            </div>
-            <div class="stat-card" id="f-pace-card" style="flex:1; min-width:160px; text-align:center;">
-              <div class="stat-label">Needed / Week from Duties</div>
-              <div style="display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; justify-content:center;">
-                <div class="stat-value" id="f-pace" style="color:var(--blue);">—</div>
-                <div id="f-weeks-left" style="font-size:11px; color:var(--text-muted);"></div>
-              </div>
-            </div>
-            <div id="f-token-status" style="display:none; flex-basis:100%; text-align:center; font-size:12px; padding-top:2px;"></div>
-          </div>
+      <section class="card" id="farm-plan" aria-labelledby="farm-title">
+        <div class="shop-heading">
+          <h2 id="farm-title">Farming plan</h2>
+          <button class="btn btn-outline" onclick="switchTab('wishlist')">Edit wishlist</button>
         </div>
-      </div>
+        <div id="manual-balance">
+          <label for="inp-tomes">Tomes on hand</label>
+          <input type="number" id="inp-tomes" min="0" value="0">
+          <button class="btn btn-outline" onclick="applyTomes()">Update</button>
+        </div>
+        <div id="plugin-balance" hidden></div>
+        <div class="farm-options">
+          <label>Challenge rewards
+            <select id="farm-bonuses">
+              <option value="none">Don’t count bonuses</option>
+              <option value="live">Available now</option>
+              <option value="event">Event projection</option>
+            </select>
+          </label>
+          <label>Duty category<select id="farm-category"></select></label>
+          <label>Prioritize
+            <select id="farm-priority">
+              <option value="time">Shortest time</option>
+              <option value="runs">Fewest runs</option>
+            </select>
+          </label>
+        </div>
+        <div id="route-output" aria-live="polite"></div>
+        <div id="f-token-status"></div>
+        <details>
+          <summary>Available challenges</summary>
+          <div id="f-active-weeklies"></div>
+        </details>
+      </section>
 
-      <!-- Tome count input -->
-      <div class="card" style="margin-bottom:18px;">
-        <div class="card-header-row" style="margin-bottom:10px;">
-          <div class="section-title">Current Tomes</div>
+      <section class="card" id="farm-duties" aria-labelledby="farm-duties-title">
+        <div class="shop-heading">
+          <h2 id="farm-duties-title">Duty tracker</h2>
+          <button class="btn btn-outline" id="farm-reset" onclick="resetSessionRuns()" title="Clear counts and keep your balance">Reset session</button>
         </div>
-        <div id="plugin-balance" hidden style="font-size:12px;color:var(--text-muted)"></div>
-        <div id="manual-balance" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-          <input type="number" id="inp-tomes" min="0" value="0" style="width:130px;">
-          <button class="btn btn-gold" onclick="applyTomes()">Update</button>
-          <span style="font-size:11px; color:var(--text-muted);">
-            Press <kbd style="background:var(--input-bg); border:1px solid var(--border); border-radius:3px; padding:1px 5px; font-size:10px;">Enter</kbd> to update
-          </span>
+        <div class="farm-session">
+          <div><strong id="session-runs">0</strong> runs</div>
+          <div><strong id="session-tomes">0</strong> tomes logged</div>
+          <div><strong id="session-time">0m</strong> estimated</div>
         </div>
-      </div>
+        <p id="farm-log-help"></p>
+        <div class="farm-search">
+          <input type="search" id="farm-search" aria-label="Search duties" placeholder="Search duties…" autocomplete="off">
+          <label><input type="checkbox" id="farm-played"> Logged this session</label>
+        </div>
+        <div id="run-counters"></div>
+      </section>
 
-      <!-- Announcements -->
       <div class="card" id="farm-announcements" style="margin-bottom:18px; display:none;">
         <div class="section-title">Community Notes</div>
         <div id="announcements-content"></div>
-      </div>
-
-      <!-- Run counter -->
-      <div class="card" style="margin-bottom:18px;">
-        <div class="section-title">Session Progress</div>
-        <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Track runs completed this session. Tome count updates automatically.</p>
-        <div id="farm-category-filters" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;"></div>
-        <div id="run-counters" style="display:flex; flex-direction:column; gap:8px;"></div>
-        <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border); display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
-          <span style="font-size:12px; color:var(--text-muted);">Session tomes earned: <strong id="session-tomes" style="color:var(--gold);">0</strong></span>
-          <button class="btn btn-outline" style="font-size:11px; padding:5px 12px;" onclick="resetSessionRuns()">Reset session</button>
-        </div>
       </div>
 
       <!-- Tome history chart (Discord only) -->
@@ -251,13 +244,13 @@
 
         <div class="card">
           <div class="section-title">Weekly Tasks</div>
-          <p style="font-size:11px; color:var(--text-muted); margin-bottom:12px;">Resets each week. Complete for bonus tomes.</p>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Check your Mogpendium for your assigned duty. Weekly objectives reset Tuesday at 08:00 UTC.</p>
           <div id="challenges-weekly" style="display:flex; flex-direction:column; gap:8px;"></div>
         </div>
 
         <div class="card">
           <div class="section-title" style="color:var(--purple);">Minimog Tasks</div>
-          <p style="font-size:11px; color:var(--text-muted); margin-bottom:12px;">Special tier. Significant tome bonus on completion.</p>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Complete either option, then claim one weekly reward in the Mogpendium.</p>
           <div id="challenges-minimog" style="display:flex; flex-direction:column; gap:8px;"></div>
         </div>
 
@@ -313,10 +306,13 @@
 <script src="../js/shared-character.js"></script>
 <script src="../js/site-nav.js"></script>
 <script src="../js/site-header.js"></script>
+<script src="../js/tracker-portrait.js"></script>
 <script src="../js/moogle.js" defer></script>
 <script src="../js/moogle-render.js" defer></script>
+<script src="../js/moogle-farm.js" defer></script>
 <script src="../js/moogle-collect.js" defer></script>
 <script src="../js/moogle-character.js" defer></script>
 <script src="../js/moogle-auth.js" defer></script>
+<div class="art-credit">FINAL FANTASY XIV imagery © SQUARE ENIX</div>
 </body>
 </html>

@@ -9,7 +9,7 @@ function renderAll() {
   renderShopGrid();
   renderSummary();
   renderActiveChallengesWidget();
-  renderRunCounters();
+
   renderAnnouncements();
   renderChallenges();
   renderTomeHistory();
@@ -27,7 +27,6 @@ function renderEventBanner() {
     const total = end - start, elapsed = now - start;
     const pct   = Math.min(100, Math.max(0, (elapsed / total) * 100));
     const daysLeft = Math.max(0, Math.ceil((end - now) / 86400000));
-    setText('banner-dates',             fmtDate(EVENT.start) + ' → ' + fmtDate(EVENT.end));
     setText('banner-days-left',         daysLeft);
     setText('banner-event-start-label', fmtDate(EVENT.start));
     setText('banner-event-pct-label',   Math.round(pct) + '% elapsed');
@@ -57,7 +56,6 @@ function renderUpcomingBanner(ev) {
     </div>`;
   el.style.display = 'block';
 }
-
 
 function renderTomeHistory() {
   const section = document.getElementById('tome-history-section');
@@ -119,203 +117,146 @@ function drawSparkline(containerId, values, color = '#c8a96e') {
 
 // ── Category filters ───────────────────────────────────
 
-let _shopFilter    = 'all';
-let _farmCatFilter = 'all';
-
 function renderCategoryFilters() {
   if (!EVENT) return;
-  const el = document.getElementById('shop-category-filters');
-  if (!el) return;
-  const cats = ['all', ...new Set(EVENT.shop.map(i => i.category))];
-  el.innerHTML = cats.map(c => `
-    <button class="btn btn-outline" id="cat-btn-${c}" style="font-size:11px;padding:4px 12px;"
-      onclick="setShopFilter('${c}')">${c === 'all' ? 'All' : cap(c)}</button>
-  `).join('');
-  setShopFilter('all');
+  const category = document.getElementById('shop-category');
+  const previous = category.value;
+  const categories = [...new Set(EVENT.shop.map(item => item.category))].sort();
+  category.replaceChildren(new Option('All categories','all'),
+    ...categories.map(key => new Option(CATEGORY_META[key]?.label || cap(key),key)));
+  if (categories.includes(previous)) category.value = previous;
 }
 
-function renderFarmCategoryFilters() {
-  if (!EVENT) return;
-  const el = document.getElementById('farm-category-filters');
-  if (!el) return;
-  const seen = new Set();
-  EVENT.duties.forEach(d => seen.add(d.category));
-  const cats = ['all', ...[...seen]];
-  el.innerHTML = cats.map(c => `
-    <button class="btn btn-outline" id="farm-cat-btn-${c}" style="font-size:11px;padding:4px 12px;"
-      onclick="setFarmCatFilter('${c}')">${c === 'all' ? 'All' : cap(c)}</button>`
-  ).join('');
-  setFarmCatFilter(_farmCatFilter);
-}
+const shopViews = document.getElementById('shop-views');
+const shopSearch = document.getElementById('shop-search');
+const shopCategory = document.getElementById('shop-category');
+const shopSort = document.getElementById('shop-sort');
+const shopGrid = document.getElementById('shop-grid');
 
-function setFarmCatFilter(cat) {
-  _farmCatFilter = cat;
-  document.querySelectorAll('[id^="farm-cat-btn-"]').forEach(btn => {
-    btn.className = btn.id === `farm-cat-btn-${cat}` ? 'btn btn-gold' : 'btn btn-outline';
-    btn.style.fontSize = '11px'; btn.style.padding = '4px 12px';
-  });
-  renderRunCounters();
-}
-
-function setShopFilter(cat) {
-  _shopFilter = cat;
-  document.querySelectorAll('[id^="cat-btn-"]').forEach(btn => {
-    btn.className = btn.id === `cat-btn-${cat}` ? 'btn btn-gold' : 'btn btn-outline';
-    btn.style.fontSize = '11px'; btn.style.padding = '4px 12px';
-  });
+function selectShopView(view) {
+  for (const button of shopViews.children) {
+    button.setAttribute('aria-pressed',String(button.dataset.view === view));
+  }
   renderShopGrid();
 }
+shopViews.onclick = event => {
+  const button = event.target.closest('button');
+  if (button) selectShopView(button.dataset.view);
+};
+shopSearch.oninput = shopCategory.onchange = shopSort.onchange = renderShopGrid;
 
-// ── Shop list ──────────────────────────────────────────
+shopGrid.onclick = event => {
+  const row = event.target.closest('.shop-row');
+  const button = event.target.closest('button');
+  if (!row) {
+    if (button?.id === 'shop-reset') {
+      shopSearch.value = '';
+      shopCategory.value = 'all';
+      selectShopView('all');
+      shopSearch.focus();
+    }
+    return;
+  }
+  if (!button && event.target.closest('.shop-controls')) return;
+  const id = row.dataset.id;
+  switch (button?.dataset.action) {
+    case 'wish': toggleWishlist(id); break;
+    case 'purchase': markPurchased(id); break;
+    case 'own': markCollected(id); break;
+    case 'ignore': toggleIgnored(id); break;
+    case 'target': adjustItemQty(id, Number(button.dataset.delta)); break;
+    case 'bought': adjustQtyPurchased(id, Number(button.dataset.delta)); break;
+    default: openItemModal(id);
+  }
+};
 
-let _ignoredExpanded = false;
-
-function toggleIgnoredSection() {
-  _ignoredExpanded = !_ignoredExpanded;
-  renderShopGrid();
+function shopRow(item, unlocked) {
+  const state = getItemState(item.id);
+  const wished = state === 'wished', purchased = state === 'purchased';
+  const qty = item.unique ? 1 : getItemQty(item.id);
+  const bought = getItemQtyPurchased(item.id);
+  const category = CATEGORY_META[item.category]?.label || cap(item.category);
+  const action = (key, text, hint, primary=false) =>
+    `<button data-action="${key}" class="${primary ? 'primary' : ''}" title="${hint}">${text}</button>`;
+  function counter(key,label,value,min,max) {
+    return `<div class="shop-stepper">
+      <span>${label}</span>
+      <button data-action="${key}" data-delta="-1" aria-label="Decrease ${label}" ${value<=min?'disabled':''}>−</button>
+      <strong>${value}</strong>
+      <button data-action="${key}" data-delta="1" aria-label="Increase ${label}" ${value>=max?'disabled':''}>+</button>
+    </div>`;
+  }
+  let actions;
+  if (purchased) actions = action('purchase','✓ Bought','Return to wishlist');
+  else if (state === 'collected') actions = action('own','✓ Owned','Remove owned mark');
+  else if (state === 'ignored') actions = action('ignore','Restore','Show in shop again',true);
+  else if (wished) {
+    actions = action('wish','★ Wished','Remove from wishlist',true);
+    if (!EVENT_IS_UPCOMING) actions += action('purchase',qty>1?'Mark all bought':'Mark bought','Mark as bought');
+  } else {
+    actions = action('wish','☆ Wish','Add to wishlist',true);
+    if (item.unique) actions += action('own','Own','Mark as already owned');
+    actions += action('ignore','Ignore','Mark as not interested');
+  }
+  let counters = '';
+  if (!item.unique && state !== 'ignored' && state !== 'collected') {
+    counters = counter('target','Target',qty,Math.max(1,bought),9999);
+    if (!EVENT_IS_UPCOMING && (wished || purchased) && qty > 1) counters += counter('bought','Bought',bought,0,qty);
+  }
+  const cost = item.cost * (wished ? qty-bought : 1);
+  const unit = wished && qty > 1 ? 'remaining' : !item.unique ? 'each' : '';
+  return `<article class="shop-row is-${state}" data-id="${esc(item.id)}">
+    <button class="shop-item" data-action="preview" title="Preview item">
+      ${item.img ? `<img alt="" src="${esc(item.img)}" loading="lazy">` : '<span class="shop-icon">✦</span>'}
+      <span><strong>${esc(item.name)}</strong><small>${esc(category)}${unlocked ? ' · <span>Unlocked in game</span>' : ''}</small></span>
+    </button>
+    <div class="shop-price"><strong>${cost}</strong> tome${cost===1?'':'s'} ${unit}
+      ${item.tokenCost ? `<span>+ ${item.tokenCost}🎟</span>` : ''}
+    </div>
+    <div class="shop-controls">
+      ${counters ? `<div class="shop-quantities">${counters}</div>` : ''}
+      <div class="shop-actions">${actions}</div>
+    </div>
+  </article>`;
 }
 
 function renderShopGrid() {
   if (!EVENT) return;
-  const el = document.getElementById('shop-grid');
-  if (!el) return;
-
-  const items = EVENT.shop.filter(i => _shopFilter === 'all' || i.category === _shopFilter);
-
-  // Sort: wished first, then purchased/collected, then not_wished, then ignored (bottom)
-  const order = { wished: 0, purchased: 1, collected: 1, not_wished: 2, ignored: 3 };
-  const sorted = [...items].sort((a, b) => (order[getItemState(a.id)] || 0) - (order[getItemState(b.id)] || 0));
-
-  const visible  = sorted.filter(i => getItemState(i.id) !== 'ignored');
-  const ignored  = sorted.filter(i => getItemState(i.id) === 'ignored');
-
-  const renderItem = item => {
-    const state        = getItemState(item.id);
-    const qty          = item.unique ? 1 : getItemQty(item.id);
-    const qtyPurchased = item.unique ? (state === 'purchased' ? 1 : 0) : getItemQtyPurchased(item.id);
-    const isWished    = state === 'wished';
-    const isPurchased = state === 'purchased';
-    const isCollected = state === 'collected';
-    const isIgnored   = state === 'ignored';
-
-    const rowClass = isPurchased ? 'shop-row is-purchased'
-      : isCollected ? 'shop-row is-collected'
-      : isWished    ? 'shop-row is-wished'
-      : isIgnored   ? 'shop-row is-ignored'
-      : 'shop-row is-dim';
-
-    const { label: catLabel, badgeClass: catBadge } = CATEGORY_META[item.category] || CATEGORY_META.other;
-
-    const imgTag = item.img
-      ? `<img src="${item.img}" style="width:44px;height:44px;object-fit:contain;image-rendering:pixelated;flex-shrink:0;" onerror="this.style.display='none'">`
-      : `<div style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:var(--gold-dim);border-radius:6px;font-size:20px;flex-shrink:0;">🎁</div>`;
-
-    const costTag = (isPurchased || isCollected)
-      ? `<div style="flex-shrink:0;min-width:44px;text-align:center;"><span style="font-size:16px;font-weight:800;color:var(--text-muted);">✓</span></div>`
-      : `<div style="flex-shrink:0;min-width:44px;text-align:center;padding:4px 6px;border-radius:6px;background:${isWished ? 'rgba(200,169,110,0.15)' : 'rgba(255,255,255,0.04)'};border:1px solid ${isWished ? 'var(--border-gold)' : 'var(--border)'};">
-          <div style="font-size:17px;font-weight:800;color:${isWished ? 'var(--gold)' : 'var(--text-muted);opacity:0.8'};">${item.cost}</div>
-          <div style="font-size:9px;color:var(--text-muted);margin-top:-1px;">tome${item.cost !== 1 ? 's' : ''}${!item.unique ? '/ea' : ''}</div>${item.tokenCost ? `
-          <div style="font-size:9px;color:var(--purple);font-weight:700;margin-top:2px;white-space:nowrap;">+${item.tokenCost}🎟</div>` : ''}
-        </div>`;
-
-    // Qty controls for non-unique items — always visible so target can be set before wishing
-    // Unique items get a same-width spacer so the wish/bought buttons stay column-aligned
-    const qtyControls = !item.unique ? `
-      <div style="display:flex;align-items:center;gap:2px;" onclick="event.stopPropagation()">
-        <button class="btn btn-ghost" style="padding:1px 5px;font-size:11px;" onclick="adjustItemQty('${item.id}',-1)">−</button>
-        <span style="font-size:11px;font-weight:600;min-width:20px;text-align:center;">${qty}</span>
-        <button class="btn btn-ghost" style="padding:1px 5px;font-size:11px;" onclick="adjustItemQty('${item.id}',1)">+</button>
-      </div>` : `<div style="min-width:66px;flex-shrink:0;"></div>`;
-
-    const qtyBoughtEl = (!item.unique && qty > 1) ? `
-      <div style="display:flex;align-items:center;gap:2px;" onclick="event.stopPropagation()">
-        <button class="btn btn-ghost" style="padding:0 3px;font-size:10px;" onclick="adjustQtyPurchased('${item.id}',-1)">−</button>
-        <span style="font-size:10px;font-weight:600;color:var(--text-muted);">${qtyPurchased}/${qty}</span>
-        <button class="btn btn-ghost" style="padding:0 3px;font-size:10px;" onclick="adjustQtyPurchased('${item.id}',1)">+</button>
-      </div>` : '';
-
-    // Primary action button — reflects current state
-    let wishBtn;
-    if (isPurchased) {
-      wishBtn = `<button class="btn btn-ghost" style="padding:3px 10px;font-size:11px;color:var(--green);border-color:rgba(74,222,128,0.4);"
-        onclick="event.stopPropagation();markPurchased('${item.id}')" title="Unmark as bought">✓ Bought</button>`;
-    } else if (isCollected) {
-      wishBtn = `<button class="btn btn-ghost" style="padding:3px 10px;font-size:11px;color:var(--blue);border-color:rgba(91,160,224,0.4);"
-        onclick="event.stopPropagation();toggleWishlist('${item.id}')" title="Remove owned mark">✓ Owned</button>`;
-    } else if (isWished) {
-      wishBtn = `<button class="btn btn-gold" style="padding:3px 10px;font-size:11px;"
-        onclick="event.stopPropagation();toggleWishlist('${item.id}')" title="Remove from wishlist">★ Wished</button>`;
-    } else {
-      wishBtn = `<button class="btn btn-outline" style="padding:3px 10px;font-size:11px;"
-        onclick="event.stopPropagation();toggleWishlist('${item.id}')" title="Add to wishlist">☆ Wish</button>`;
-    }
-
-    // Mark Bought button — only for wished items, not in upcoming/planning mode
-    const boughtBtn = (!EVENT_IS_UPCOMING && isWished) ? `
-      <button class="btn btn-ghost" style="padding:3px 10px;font-size:11px;color:var(--text-muted);"
-        onclick="event.stopPropagation();markPurchased('${item.id}')" title="Mark as bought">○ Mark Bought</button>` : '';
-
-    // Mark as Owned button — for unique items not yet collected/purchased
-    const ownBtn = (item.unique && !isWished && !isPurchased && !isCollected) ? `
-      <button class="btn btn-ghost" style="padding:3px 8px;font-size:11px;color:var(--blue);opacity:0.7;border-color:rgba(91,160,224,0.3);" title="Mark as already owned (skips purchasing)"
-        onclick="event.stopPropagation();markCollected('${item.id}')">✓ Own</button>` : '';
-
-    // Ignore button — only on unwished, unowned items (click-in modal also has it)
-    const ignoreBtn = (!isWished && !isPurchased && !isCollected) ? `
-      <button class="btn btn-ghost" style="padding:3px 8px;font-size:11px;color:var(--text-muted);opacity:0.6;" title="${isIgnored ? 'Remove ignored mark' : 'Mark as not interested'}"
-        onclick="event.stopPropagation();toggleIgnored('${item.id}')">${isIgnored ? '↩' : '—'}</button>` : '';
-
-    return `
-    <div class="${rowClass}" onclick="openItemModal('${item.id}')">
-      ${imgTag}
-      <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.name}</div>
-        ${moogleSnapshot()?.plugin.moogle.owned?.includes(item.id) ? '<div style="font-size:11px;color:var(--green)">Unlocked in game</div>' : ''}
-        <div style="display:flex;gap:6px;align-items:center;margin-top:2px;">
-          <span class="badge ${catBadge}" style="font-size:9px;">${catLabel}</span>
-        </div>
-      </div>
-      ${costTag}
-      <div class="shop-row-actions" onclick="event.stopPropagation()">
-        ${qtyControls}
-        ${qtyBoughtEl}
-        ${wishBtn}
-        ${boughtBtn}
-        ${ownBtn}
-        ${ignoreBtn}
-      </div>
-    </div>`;
-  };
-
-  let html = visible.map(renderItem).join('');
-
-  if (ignored.length > 0) {
-    const arrow = _ignoredExpanded ? '▲' : '▼';
-    html += `
-    <div onclick="toggleIgnoredSection()" style="display:flex;align-items:center;gap:8px;padding:7px 14px;
-      border-radius:8px;border:1px solid var(--border);cursor:pointer;margin-top:4px;
-      opacity:0.55;transition:opacity 0.15s;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='0.55'">
-      <span style="font-size:11px;color:var(--text-muted);flex:1;">— Ignored (${ignored.length})</span>
-      <span style="font-size:10px;color:var(--text-muted);">${arrow}</span>
-    </div>`;
-    if (_ignoredExpanded) html += ignored.map(renderItem).join('');
+  const category = shopCategory.value || 'all';
+  const query = shopSearch.value.trim().toLowerCase();
+  const view = shopViews.querySelector('[aria-pressed="true"]').dataset.view;
+  const items = EVENT.shop.filter(item => (category === 'all' || item.category === category)
+    && item.name.toLowerCase().includes(query));
+  const matches = (item,key) => key === 'all' ? getItemState(item.id) !== 'ignored' : getItemState(item.id) === key;
+  for (const button of shopViews.children) {
+    button.querySelector('span').textContent = items.filter(item => matches(item,button.dataset.view)).length;
   }
-
-  el.innerHTML = html;
+  const visible = items.filter(item => matches(item,view));
+  if (shopSort.value === 'name') visible.sort((a,b)=>a.name.localeCompare(b.name));
+  if (shopSort.value === 'asc') visible.sort((a,b)=>a.cost-b.cost);
+  if (shopSort.value === 'desc') visible.sort((a,b)=>b.cost-a.cost);
+  setText('shop-count',visible.length + (visible.length===1?' item':' items'));
+  const focus = document.activeElement;
+  const previous = focus.closest('.shop-row');
+  const owned = moogleSnapshot()?.plugin.moogle.owned || [];
+  shopGrid.innerHTML = visible.length
+    ? visible.map(item => shopRow(item,owned.includes(item.id))).join('')
+    : `<div class="shop-empty">${view==='wished' && !query && category==='all' ?
+      'Choose ☆ Wish on a shop item to start your list.' : 'No items in this view.'}
+      <button id="shop-reset">Show shop</button></div>`;
+  if (previous) {
+    const row = [...shopGrid.children].find(el=>el.dataset.id === previous.dataset.id);
+    const sameAction = row && [...row.querySelectorAll('button:enabled')].find(el =>
+      el.dataset.action === focus.dataset.action && el.dataset.delta === focus.dataset.delta);
+    (sameAction || row?.querySelector('button') || shopViews.querySelector('[aria-pressed="true"]')).focus({preventScroll:true});
+  }
 }
 
-function renderTomesPortraitBg() {
-  for (const id of ['tomes-portrait-bg', 'f-tomes-portrait-bg']) {
-    const bg = document.getElementById(id);
-    if (!bg) continue;
-    if (CHAR?.portrait) {
-      bg.style.backgroundImage = `url('${CHAR.portrait}')`;
-      bg.style.display = 'block';
-    } else {
-      bg.style.backgroundImage = '';
-      bg.style.display = 'none';
-    }
-  }
+const showMooglePortrait = trackerPortrait(document.getElementById('moogle-portrait'));
+function renderMooglePlayer() {
+  showMooglePortrait(_cloudUser, CHAR.lodestoneId, CHAR.name, CHAR.portrait, CHAR.avatarUrl);
+  setText('moogle-player', CHAR.name || 'Your progress');
+  setText('moogle-world', [CHAR.world,CHAR.activeClass].filter(Boolean).join(' · '));
 }
 
 function renderSummary() {
@@ -327,7 +268,7 @@ function renderSummary() {
   const tokens = linked?.plugin.moogle.tokens;
   const held = Number.isInteger(tokens) ? ` · ${tokens} Uolon Horn Tokens held` : '';
   note.textContent = `Plugin balance${updated ? ' · ' + updated : ''}${held}. Runs and checklist edits won't change your balance.`;
-  setText('w-tome-action', linked ? 'Plugin balance →' : '⚡ Update tomes →');
+  setText('w-tome-action', linked ? 'Plugin balance →' : 'Update tomes →');
   const total     = wishlistTotalCost();
   const remaining = wishlistRemainingCost();
   const purchased = EVENT?.shop.filter(i => {
@@ -338,10 +279,19 @@ function renderSummary() {
   const afterChall = Math.max(0, remaining - TOMES - projected);
   const weeksLeft  = weeksRemainingInEvent();
 
-  for (const pfx of ['w', 'f']) _renderSummaryPanel(pfx, total, remaining, purchased, projected, afterChall, weeksLeft);
+  _renderSummaryPanel('w', total, remaining, purchased, projected, afterChall, weeksLeft);
 
-  renderTomesPortraitBg();
+  renderMooglePlayer();
+  const deficit = Math.max(0,remaining - TOMES);
+  const funded = total - deficit;
+  const percent = total ? Math.floor(100 * funded / total) : 0;
+  setText('moogle-wallet', TOMES+' tomes'+(Number.isInteger(tokens) ? ' · '+tokens+' tokens' : ''));
+  setText('moogle-funded', total ? percent+'%' : '—');
+  document.getElementById('moogle-funding-bar').style.width = percent+'%';
+  setText('moogle-funding-detail', !total ? 'Add shop items to set a goal' :
+    funded+' / '+total+' including purchases · '+(deficit ? deficit+' more needed' : 'Tomes covered'));
   renderActiveChallengesWidget();
+  if (document.getElementById('tab-farm-content').style.display !== 'none') renderFarm();
 }
 
 function _renderSummaryPanel(pfx, total, remaining, purchased, projected, afterChall, weeksLeft) {
@@ -444,7 +394,7 @@ function renderActiveChallengesWidget() {
       border-radius:7px;border:1px solid var(--border);cursor:pointer;transition:all 0.2s;">
       <span style="font-size:13px;flex-shrink:0;">○</span>
       <div style="flex:1;min-width:0;">
-        <span style="font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;">${ch.name}</span>
+        <span style="font-size:12px;font-weight:600;overflow-wrap:anywhere;display:block;">${esc(challengeName(ch))}</span>
       </div>
       <span style="font-size:9px;padding:1px 5px;border-radius:4px;background:rgba(107,122,150,0.15);color:var(--text-muted);flex-shrink:0;">${label}</span>
       <span style="font-size:11px;font-weight:700;color:var(--gold);flex-shrink:0;">+${ch.bonus}${ch.tokens ? `<span style="color:var(--purple);"> +${ch.tokens}🎟</span>` : ''}</span>
@@ -475,91 +425,6 @@ function confirmChallengeInline(pfx, id) {
     </div>`;
 }
 
-function renderRunCounters() {
-  const el = document.getElementById('run-counters');
-  const st = document.getElementById('session-tomes');
-  if (!el || !EVENT) return;
-  const seen = new Set();
-  const allDuties = EVENT.duties.filter(d => { if (seen.has(d.id)) return false; seen.add(d.id); return true; });
-  const duties = _farmCatFilter === 'all' ? allDuties : allDuties.filter(d => d.category === _farmCatFilter);
-  el.innerHTML = duties.length ? duties.map(d => {
-    const runs = SESSION_RUNS[d.id] || 0;
-    const catBadge = `<span class="badge ${(DUTY_CATEGORY_META[d.category] || DUTY_CATEGORY_META.other).badgeClass}" style="font-size:9px;margin-left:6px;">${cap(d.category)}</span>`;
-    return `
-    <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);">
-      <div style="flex:1;">
-        <span style="font-size:12px;font-weight:600;">${d.name}</span>${catBadge}
-        <span style="font-size:10px;color:var(--text-muted);margin-left:8px;">~${d.avgMinutes}m/run</span>
-      </div>
-      <div style="flex-shrink:0;min-width:52px;text-align:center;padding:4px 6px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid var(--border);">
-        <div style="font-size:${typeof d.tomes === 'string' ? '13' : '17'}px;font-weight:800;color:var(--gold);line-height:1.2;">${d.tomes}</div>
-        <div style="font-size:9px;color:var(--text-muted);margin-top:1px;">${typeof d.tomes === 'string' ? 'tomes/run~' : 'tomes/run'}</div>
-      </div>
-      <button class="btn btn-ghost" style="padding:3px 8px;font-size:13px;" onclick="removeRunTomes('${d.id}')">−</button>
-      <span style="font-size:13px;font-weight:700;min-width:24px;text-align:center;">${runs}</span>
-      <button class="btn btn-gold"  style="padding:3px 8px;font-size:13px;" onclick="addRunTomes('${d.id}')">+</button>
-    </div>`;
-  }).join('') : `<div style="font-size:12px;color:var(--text-muted);padding:8px 0;">No duties in this category.</div>`;
-  if (st) st.textContent = sessionTomesEarned();
-}
-
-function renderRouteOutput() {
-  const el = document.getElementById('route-output');
-  if (!el || !EVENT) return;
-
-  const remaining = wishlistRemainingCost();
-  const hasWishlist = EVENT.shop.some(i => getItemState(i.id) !== 'not_wished' && getItemState(i.id) !== 'ignored');
-
-  if (!hasWishlist) {
-    el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:12px 0;">Add items to your wishlist to see a recommended route.</div>`;
-    return;
-  }
-  if (remaining === 0) {
-    el.innerHTML = `<div style="text-align:center;padding:16px;color:var(--green);font-weight:600;">✓ Wishlist complete!</div>`;
-    return;
-  }
-
-  // Tomes still needed from duties after counting current balance + projected challenge bonuses
-  const projected  = projectedChallengeEarnings();
-  const neededRaw  = remaining - TOMES;
-  const neededAfterChallenges = Math.max(0, neededRaw - projected);
-
-  if (neededRaw <= 0) {
-    el.innerHTML = `<div style="text-align:center;padding:16px;color:var(--green);">You have enough tomes for your current wishlist!</div>`;
-    return;
-  }
-
-  const route = buildRoute();
-  if (!route.length) {
-    el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);">No duties available for this mode.</div>`;
-    return;
-  }
-
-  const totalTime    = route.reduce((s, r) => s + r.time, 0);
-  const challengeNote = (projected > 0 && neededAfterChallenges < neededRaw)
-    ? ` <span style="color:var(--purple);font-size:11px;">(${neededRaw} − ${projected} projected challenges = ${neededAfterChallenges} from duties)</span>`
-    : '';
-
-  el.innerHTML = `
-    <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
-      Need <strong>${neededAfterChallenges > 0 ? neededAfterChallenges : neededRaw}</strong> more tomes from duties.
-      Estimated time: <strong>~${Math.round(totalTime / 60 * 10) / 10}h</strong>.${challengeNote}
-    </p>
-    <div style="display:flex;flex-direction:column;gap:8px;">
-      ${route.map(r => `
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;border:1px solid var(--border);">
-        <div style="flex:1;">
-          <div style="font-size:13px;font-weight:600;">${r.duty.name}</div>
-          <div style="font-size:11px;color:var(--text-muted);">${r.duty.tomes} tomes/run • ~${r.duty.avgMinutes}m/run</div>
-        </div>
-        <div style="text-align:right;">
-          <div style="font-size:14px;font-weight:700;color:var(--gold);">${r.runs}×</div>
-          <div style="font-size:10px;color:var(--text-muted);">~${r.time}m total</div>
-        </div>
-      </div>`).join('')}
-    </div>`;
-}
-
 function _challengeRow(ch, done, disabled) {
   const state = bookState(ch.id);
   if (state) done = disabled = true;
@@ -571,7 +436,7 @@ function _challengeRow(ch, done, disabled) {
     ${disabled ? '' : 'cursor:pointer;'}transition:all 0.2s;">
     <span style="font-size:16px;flex-shrink:0;">${done ? '✓' : '○'}</span>
     <div style="flex:1;">
-      <div style="font-size:12px;font-weight:600;${done ? 'text-decoration:line-through;color:var(--text-muted);' : ''}">${ch.name}</div>
+      <div style="font-size:12px;font-weight:600;${done ? 'text-decoration:line-through;color:var(--text-muted);' : ''}">${esc(challengeName(ch))}</div>
       ${state ? `<div style="font-size:11px;color:var(--${state === 'claimed' ? 'green' : 'gold'})">Mogpendium · ${state === 'claimed' ? 'Claimed' : 'Complete, unclaimed'}</div>` : ''}
       ${!done && moogleSnapshot()?.plugin.moogle.signals?.includes(ch.id) ? '<div style="font-size:11px;color:var(--gold)">Matching payout detected. Verify in the Mogpendium.</div>' : ''}
       ${ch.requirement != null ? `<div style="font-size:10px;color:var(--text-muted);">Requires: ${ch.requirement}</div>` : ''}
@@ -592,7 +457,7 @@ function _renderWeekGrouped(challenges, weekDefs, el) {
   const today  = todayPT();
   const byWeek = {};
   challenges.forEach(ch => { const w = ch.week || 1; (byWeek[w] = byWeek[w] || []).push(ch); });
-  el.innerHTML = weekDefs.map(wd => {
+  el.innerHTML = [...weekDefs].sort((a,b) => b.week-a.week).map(wd => {
     const chs = byWeek[wd.week] || [];
     if (!chs.length || today < wd.start) return '';
     const expired = today > wd.end;
@@ -657,7 +522,7 @@ function switchTab(name) {
     if (content) content.style.display = t === name ? 'block' : 'none';
     if (btn)     btn.classList.toggle('active', t === name);
   });
-  if (name === 'farm')    renderTomeHistory();
+  if (name === 'farm') { renderFarm(); renderTomeHistory(); }
   if (name === 'history') renderPastEvents();
 }
 

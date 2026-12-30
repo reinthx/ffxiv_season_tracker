@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Sync settings · Aetherlog</title>
+  <link rel="icon" href="/aetherlog.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/home.css">
+</head>
+<body class="home">
+<main class="connect-page">
+  <header class="home-bar">
+    <a href="/" class="aetherlog-home"><img src="/aetherlog.svg" width="40" height="40" alt="">Aetherlog</a>
+    <div id="header-theme-controls"></div>
+  </header>
+  <h1>Sync settings</h1>
+  <p id="account" role="status">Checking your account…</p>
+  <a class="aetherlog-home" id="sign-in" href="/auth/login?returnTo=%2Fconnect%2F" hidden>Sign in with Discord</a>
+  <section id="pairing" hidden></section>
+  <section id="preference" hidden>
+    <label><input type="checkbox" id="show-sync"> Show sync settings on my homepage and in my profile menu</label>
+    <p>Saved for this account in this browser. Hiding the controls keeps existing connections active.</p>
+    <p id="preference-status" role="status"></p>
+  </section>
+  <a class="aetherlog-home" href="/">← Back to dashboard</a>
+</main>
+<script src="/js/shared.js"></script>
+<script src="/js/site-header.js"></script>
+<script type="module">
+  import { initConnection } from '/js/connection.js';
+  loadTheme();
+  initConnection();
+</script>
+</body>
+</html>

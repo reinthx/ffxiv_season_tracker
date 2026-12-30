@@ -175,7 +175,7 @@ function applyPluginBalance() {
   const input = document.getElementById('inp-tomes');
   if (input) input.value = TOMES;
   renderAll();
-  renderRouteOutput();
+
 }
 
 function toggleProfileMenu() {
@@ -223,6 +223,7 @@ function renderAuthUI(user) {
       <div id="profile-char-list"></div>
       <button class="btn btn-outline" onclick="handleLogout()" style="width:100%;justify-content:center;font-size:11px;padding:6px;margin-top:10px;">Logout</button>
     </div>`;
+  addConnectionShortcut(user,document.getElementById('profile-menu'));
   renderMoogleCharSwitcher();
 }
 

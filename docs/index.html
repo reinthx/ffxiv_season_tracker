@@ -8,216 +8,88 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/home.css">
 </head>
-<body>
-<div class="page-wrap" style="max-width:800px;">
-
-  <!-- ── Header with auth widget ── -->
-  <header class="page-header">
-    <div style="position:absolute; top:0; left:0; z-index:10;">
-      <div id="discord-auth-widget"></div>
+<body class="home">
+<main>
+  <header class="home-bar">
+    <img class="aetherlog-cover" src="/aetherlog.svg" width="44" height="44" alt="">
+    <h1>Aetherlog</h1>
+    <div id="header-theme-controls"></div>
+    <div id="discord-auth-widget">
+      <a href="/auth/login?returnTo=/">Login with Discord</a>
+      <details hidden>
+        <summary></summary>
+        <div id="landing-profile-menu">
+          <button id="logout">Sign out</button>
+        </div>
+      </details>
     </div>
-    <div id="header-theme-controls" style="position:absolute; top:0; right:0; z-index:10; display:flex; align-items:center; gap:8px;"></div>
-    <div class="page-eyebrow"><img class="aetherlog-cover" src="/aetherlog.svg" alt="" width="72" height="72">Final Fantasy XIV</div>
-    <h1 class="font-cinzel" style="font-size:clamp(2rem,6vw,3.2rem); color:var(--gold); margin-bottom:10px; line-height:1.1;">Aetherlog</h1>
-    <p style="color:var(--text-muted); font-size:0.85rem; max-width:440px; margin:0 auto;">Your adventures, accounted for.</p>
   </header>
-
-  <div class="divider-rune">✦</div>
-
-  <div class="landing-grid">
-    <a href="/series/" class="landing-card landing-card-series">
-      <div class="card-bg-glyph"><img src="/data/series/conflict.png" alt="Series Tracker" style="width:65%"></div>
-      <div class="card-title">Series Tracker</div>
-      <div class="card-desc">Track your PvP Series progress, rewards, and trophy crystal milestones across every season.</div>
+  <section class="horizon">
+    <button id="frame" hidden aria-label="Customize character portrait" aria-haspopup="dialog">
+      <span id="initials"></span>
+      <img id="portrait" hidden alt="" referrerpolicy="no-referrer">
+      <span class="frame-label">Edit portrait</span>
+    </button>
+    <div class="identity">
+    <div class="kicker" id="intro">Final Fantasy XIV</div>
+    <h2 id="welcome">Your adventures,<br>accounted for.</h2>
+    <p id="prompt">Sign in with Discord to see your character’s progress across all three trackers.</p>
+    <div id="profile" hidden>
+      <div><select id="character" aria-label="Dashboard character"></select><span id="world" hidden></span>
+      <div id="job"></div>
+      <div id="company"></div>
+      <p id="sync"></p></div>
+    </div>
+    </div>
+  </section>
+  <dialog id="portrait-editor" aria-labelledby="editor-title">
+    <form method="dialog">
+      <h2 id="editor-title">Character portrait</h2>
+      <p>Choose a GPose or Adventurer Plate screenshot. It stays in this browser for this character.</p>
+      <input type="file" id="portrait-file" aria-label="Screenshot" accept="image/jpeg,image/png,image/webp">
+      <div class="preview"><img id="pose" alt="" hidden></div>
+      <label>Horizontal position <input type="range" id="pose-x" value="50"></label>
+      <label>Vertical position <input type="range" id="pose-y" value="50"></label>
+      <p id="portrait-message" role="status"></p>
+      <div class="actions">
+        <button id="restore" type="button">Use Lodestone</button>
+        <button>Cancel</button>
+        <button id="save-pose" type="button" disabled>Save portrait</button>
+      </div>
+    </form>
+  </dialog>
+  <div class="home-heading"><h2>Trackers</h2><span id="today"></span></div>
+  <div class="journal">
+    <a href="/series/" id="pvp-card" data-section="series">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 7v9q0 7-12 14Q4 23 4 16V7zM16 9l4 6-4 7-4-7z"/></svg>
+      <h3>Series Tracker</h3>
+      <div class="reading">Track PvP levels, plan your daily XP and check milestone rewards.</div>
+      <span class="foot" id="series-end">PvP Series</span>
     </a>
-    <a href="/moogle/" id="moogle-card" class="landing-card landing-card-moogle">
-      <div class="card-bg-glyph"><img src="/data/moogle/moogle.png" alt="Moogle Tome Tracker" style="margin-bottom:-8px"></div>
-      <div class="card-title">Moogle Tome Tracker</div>
-      <div class="card-desc">Wishlist, farming routes, and challenge objectives for Moogle Treasure Trove events.</div>
-      <div id="moogle-card-badge" style="display:none; margin-top:10px; font-size:0.72rem; font-weight:600; letter-spacing:0.05em;"></div>
+    <a href="/moogle/" id="moogle-card" data-section="moogle">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="20" cy="5" r="3.5"/><path d="M18 8l-3 5M5 18 3 9l9 5q4-2 8 0l9-5-2 9c6 14-28 14-22 0ZM9 20l3 1m8 0 3-1m-8 3h2"/></svg>
+      <h3>Moogle Tome Tracker</h3>
+      <div class="reading">Build a wishlist, compare farming routes and check your Mogpendium.</div>
+      <span class="foot" id="moogle-card-badge">Treasure Trove</span>
     </a>
-    <a href="/artifacts/" class="landing-card landing-card-artifact">
-      <div class="card-bg-glyph"><span style="font-size:64px;">⚔️</span></div>
-      <div class="card-title">Artifact Hub</div>
-      <div class="card-desc">Relic grind tracking — selection, step status, and per-step grind plans for every expansion.</div>
-      <div style="margin-top:10px; font-size:0.72rem; font-weight:600; letter-spacing:0.05em; color:var(--purple);">✦ RESISTANCE LIVE — MORE SOON</div>
+    <a href="/artifacts/" id="relic-card" data-section="artifacts">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 19 23 4l6-1-1 6-15 14M6 16l10 10M11 21l-7 7M2 26l4 4M7 3v8M3 7h8M24 19v10m-5-5h10"/></svg>
+      <h3>Artifact Hub</h3>
+      <div class="reading">Follow relic quests, track materials and plan your next weapon upgrade.</div>
+      <span class="foot">Resistance weapons</span>
     </a>
   </div>
-
-  <details id="pairing" hidden style="margin:24px auto;max-width:520px;padding:16px;border:1px solid var(--border);border-radius:10px;">
-    <summary style="color:var(--gold);cursor:pointer">Dalamud plugin · Sync settings</summary>
-    <p>Choose a saved character. Creating a code replaces the current link. Paste it in Aetherlog under /aetherlog → Sync within 10 minutes. Older builds use /season → Sync.</p>
-    <p id="pair-server"></p>
-    <select id="pair-character" aria-label="Character"></select>
-    <button id="pair-link">Create code</button>
-    <button id="pair-revoke">Revoke link</button>
-    <p id="pair-status" role="status" style="overflow-wrap:anywhere;user-select:all"></p>
-    <small>Linked values take priority when loading progress. Revoking deletes the plugin snapshot. Manual cloud saves remain.</small>
-  </details>
-  <div id="site-version" style="display:none; text-align:center; margin-top:22px; font-size:10px; color:var(--text-muted); opacity:0.75;"></div>
-
-</div>
-
+  <details id="pairing" hidden></details>
+  <div class="art-credit">FINAL FANTASY XIV imagery © SQUARE ENIX</div>
+  <footer id="site-version"></footer>
+</main>
 <script src="js/shared.js"></script>
 <script src="js/site-header.js"></script>
 <script>try { loadTheme(); } catch {}</script>
-<script>
-  (async () => {
-    const el = document.getElementById('discord-auth-widget');
-    if (!el) return;
-
-    function toggleMenu() {
-      const m = document.getElementById('landing-profile-menu');
-      if (m) m.style.display = m.style.display === 'none' ? 'block' : 'none';
-    }
-    async function doLogout() {
-      try { await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch {}
-      location.reload();
-    }
-    document.addEventListener('click', e => {
-      const m = document.getElementById('landing-profile-menu');
-      if (m && m.style.display !== 'none' && !el.contains(e.target)) m.style.display = 'none';
-    });
-
-    try {
-      const [meResp, charsResp] = await Promise.all([
-        fetch('/api/me',         { credentials: 'same-origin' }),
-        fetch('/api/characters', { credentials: 'same-origin' }),
-      ]);
-      if (!meResp.ok) throw new Error();
-      const user  = await meResp.json();
-      const chars = charsResp.ok ? await charsResp.json() : [];
-      const select = document.getElementById('pair-character');
-      const output = document.getElementById('pair-status');
-      document.getElementById('pair-server').textContent = location.hostname === 'ffxiv.reinth.win'
-        ? 'Turn off Local test server in Sync before entering this code. Check that the plugin shows https://ffxiv.reinth.win.'
-        : 'Check that the server shown in Sync matches ' + location.origin + ' before entering this code.';
-      for (const c of chars) {
-        if (!/^\d+$/.test(c.lodestoneId) || !c.characterWorld) continue;
-        const last = c.syncedAt ? ' · ' + new Date(c.syncedAt * 1000).toLocaleString() : '';
-        select.add(new Option(c.characterName + ' @ ' + c.characterWorld + last, c.lodestoneId));
-      }
-      document.getElementById('pairing').hidden = !select.length;
-      select.onchange = () => output.textContent = '';
-      for (const action of ['link','revoke']) {
-        document.getElementById('pair-' + action).onclick = async () => {
-          const id = select.value;
-          if (action === 'revoke' && !confirm('Disconnect this character and delete its plugin snapshot?')) return;
-          const controls = [select,document.getElementById('pair-link'),document.getElementById('pair-revoke')];
-          for (const control of controls) control.disabled = true;
-          output.textContent = 'Working…';
-          try {
-            const response = await fetch('/api/plugin/' + action, {
-              method: 'POST', headers: { 'Content-Type':'application/json' }, body: JSON.stringify({ id })
-            });
-            if (!response.ok) throw new Error();
-            const result = await response.json();
-            if (id === select.value) output.textContent = result.code || 'Link revoked.';
-          } catch { output.textContent = 'Could not update link. Check your login and try again.'; }
-          finally { for (const control of controls) control.disabled = false; }
-        };
-      }
-
-      const avatarSrc = user.avatar
-        ? `https://cdn.discordapp.com/avatars/${user.discordId}/${user.avatar}.png?size=64`
-        : null;
-      const avatarInner = avatarSrc
-        ? `<img src="${avatarSrc}" style="width:28px;height:28px;border-radius:50%;display:block;" onerror="this.style.display='none'">`
-        : `<span style="font-size:13px;"></span>`;
-      const displayName = user.username.length > 14 ? user.username.slice(0,13) + '…' : user.username;
-
-      const charListHTML = chars.length === 0
-        ? `<div style="font-size:11px;color:var(--text-muted);text-align:center;padding:6px 0;">No characters saved yet.</div>`
-        : `<div style="font-size:10px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">Characters</div>
-           <div style="display:flex;flex-direction:column;gap:6px;">${chars.map(c => {
-             const avatarTag = c.avatarUrl
-               ? `<img src="${c.avatarUrl}" style="width:32px;height:32px;border-radius:5px;flex-shrink:0;object-fit:cover;" onerror="this.style.display='none'">`
-               : `<span style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:var(--gold-dim);border-radius:5px;font-size:14px;flex-shrink:0;"></span>`;
-             return `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;border:1px solid var(--border);">
-               ${avatarTag}
-               <div style="flex:1;min-width:0;">
-                 <div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.characterName}</div>
-                 <div style="font-size:10px;color:var(--text-muted);">${c.characterWorld || ''}</div>
-               </div>
-             </div>`;
-           }).join('')}</div>`;
-
-      el.style.position = 'relative';
-      el.innerHTML = `
-        <button onclick="(function(){const m=document.getElementById('landing-profile-menu');if(m)m.style.display=m.style.display==='none'?'block':'none';})()"
-          style="background:rgba(88,101,242,0.1);border:1px solid rgba(88,101,242,0.35);border-radius:20px;padding:3px 10px 3px 4px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:background 0.15s;"
-          onmouseover="this.style.background='rgba(88,101,242,0.2)'" onmouseout="this.style.background='rgba(88,101,242,0.1)'">
-          <span style="width:28px;height:28px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--gold-dim);flex-shrink:0;">${avatarInner}</span>
-          <span style="font-size:11px;font-weight:600;color:var(--text);max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${displayName}</span>
-          <span style="font-size:9px;color:var(--text-muted);margin-left:-2px;">▾</span>
-        </button>
-        <div id="landing-profile-menu" style="display:none;position:absolute;top:44px;left:0;z-index:500;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;min-width:270px;max-width:320px;box-shadow:0 8px 32px rgba(0,0,0,0.45);">
-          <div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border);">
-            <div style="font-size:13px;font-weight:600;margin-bottom:3px;">${user.username}</div>
-            <div style="display:inline-flex;align-items:center;gap:5px;">
-              <svg width="12" height="12" viewBox="0 0 71 55" fill="#7289da" xmlns="http://www.w3.org/2000/svg"><path d="M60.1 4.9A58.6 58.6 0 0 0 45.5.4a.2.2 0 0 0-.2.1 40.8 40.8 0 0 0-1.8 3.7 54.1 54.1 0 0 0-16.2 0A37.8 37.8 0 0 0 25.4.5a.2.2 0 0 0-.2-.1A58.4 58.4 0 0 0 10.6 4.9a.2.2 0 0 0-.1.1C1.5 18.4-.9 31.5.3 44.5a.2.2 0 0 0 .1.2 58.9 58.9 0 0 0 17.7 9 .2.2 0 0 0 .2-.1 42 42 0 0 0 3.6-5.9.2.2 0 0 0-.1-.3 38.8 38.8 0 0 1-5.5-2.6.2.2 0 0 1 0-.4l1.1-.8a.2.2 0 0 1 .2 0c11.5 5.3 24 5.3 35.4 0a.2.2 0 0 1 .2 0l1.1.8a.2.2 0 0 1 0 .4 36 36 0 0 1-5.5 2.6.2.2 0 0 0-.1.3 47.1 47.1 0 0 0 3.6 5.9.2.2 0 0 0 .2.1 58.7 58.7 0 0 0 17.8-9 .2.2 0 0 0 .1-.2c1.4-15-2.4-28-10.1-39.6a.2.2 0 0 0-.1-.1ZM23.7 36.8c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2c3.6 0 6.5 3.3 6.4 7.2 0 4-2.8 7.2-6.4 7.2Zm23.6 0c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2c3.6 0 6.5 3.3 6.4 7.2 0 4-2.8 7.2-6.4 7.2Z"/></svg>
-              <span style="font-size:10px;color:var(--text-muted);">Discord account linked</span>
-            </div>
-          </div>
-          ${charListHTML}
-          <button onclick="(async()=>{try{await fetch('/auth/logout',{method:'POST',credentials:'same-origin'})}catch{}location.reload()})()"
-            style="display:flex;align-items:center;justify-content:center;width:100%;margin-top:12px;padding:6px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--text-muted);font-size:11px;cursor:pointer;transition:border-color .15s,color .15s;"
-            onmouseover="this.style.borderColor='var(--red)';this.style.color='var(--red)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-muted)'">
-            Logout
-          </button>
-        </div>`;
-    } catch {
-      el.innerHTML = `
-        <a href="/auth/login?returnTo=/" style="display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:8px;border:1px solid #5865F2;background:rgba(88,101,242,0.12);color:#7289da;font-size:11px;font-weight:600;text-decoration:none;transition:background .15s;"
-          onmouseover="this.style.background='rgba(88,101,242,0.22)'" onmouseout="this.style.background='rgba(88,101,242,0.12)'">
-          <svg width="14" height="14" viewBox="0 0 71 55" fill="#7289da" xmlns="http://www.w3.org/2000/svg"><path d="M60.1 4.9A58.6 58.6 0 0 0 45.5.4a.2.2 0 0 0-.2.1 40.8 40.8 0 0 0-1.8 3.7 54.1 54.1 0 0 0-16.2 0A37.8 37.8 0 0 0 25.4.5a.2.2 0 0 0-.2-.1A58.4 58.4 0 0 0 10.6 4.9a.2.2 0 0 0-.1.1C1.5 18.4-.9 31.5.3 44.5a.2.2 0 0 0 .1.2 58.9 58.9 0 0 0 17.7 9 .2.2 0 0 0 .2-.1 42 42 0 0 0 3.6-5.9.2.2 0 0 0-.1-.3 38.8 38.8 0 0 1-5.5-2.6.2.2 0 0 1 0-.4l1.1-.8a.2.2 0 0 1 .2 0c11.5 5.3 24 5.3 35.4 0a.2.2 0 0 1 .2 0l1.1.8a.2.2 0 0 1 0 .4 36 36 0 0 1-5.5 2.6.2.2 0 0 0-.1.3 47.1 47.1 0 0 0 3.6 5.9.2.2 0 0 0 .2.1 58.7 58.7 0 0 0 17.8-9 .2.2 0 0 0 .1-.2c1.4-15-2.4-28-10.1-39.6a.2.2 0 0 0-.1-.1ZM23.7 36.8c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2c3.6 0 6.5 3.3 6.4 7.2 0 4-2.8 7.2-6.4 7.2Zm23.6 0c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2c3.6 0 6.5 3.3 6.4 7.2 0 4-2.8 7.2-6.4 7.2Z"/></svg>
-          Login with Discord
-        </a>`;
-    }
-  })();
-</script>
-
-<script>
-  // Moogle event badge — show active/upcoming status on the card
-  (async () => {
-    try {
-      const r = await fetch('/data/moogle_events.json');
-      if (!r.ok) return;
-      const data = await r.json();
-      const events = data.events || [];
-      const today = new Date().toISOString().split('T')[0];
-      const now = Date.now();
-      const active   = events.find(e => e.active && e.start <= today);
-      const upcoming = !active && (events.find(e => e.active && e.start > today) || events.find(e => e.upcoming));
-      const badge = document.getElementById('moogle-card-badge');
-      if (!badge) return;
-      if (active) {
-        const end = new Date(active.end);
-        const daysLeft = Math.ceil((end.getTime() - now) / 86400000);
-        const endStr = end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-        badge.style.color = 'var(--green)';
-        badge.textContent = `⬤ ACTIVE — ends ${endStr}${daysLeft > 0 ? ` (${daysLeft}d)` : ''}`;
-        badge.style.display = 'block';
-      } else if (upcoming) {
-        const start = new Date(upcoming.start);
-        const daysUntil = Math.ceil((start.getTime() - now) / 86400000);
-        const startStr = start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-        badge.style.color = 'var(--gold)';
-        badge.textContent = `✦ Coming ${startStr}${daysUntil > 0 ? ` (${daysUntil}d)` : ' — soon!'}`;
-        badge.style.display = 'block';
-      }
-    } catch {}
-    // Build version stamp (shared.js equivalent — landing doesn't load it)
-    fetch('/data/version.json').then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(v => {
-      const el = document.getElementById('site-version');
-      if (!el || !v || !v.commit) return;
-      const when = v.builtAt ? new Date(v.builtAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-      const short = v.short || String(v.commit).slice(0, 7);
-      el.innerHTML = `build <a href="https://github.com/reinthx/ffxiv_season_tracker/commit/${v.commit}" target="_blank" rel="noopener" style="color:inherit;">${short}</a>${when ? ' · ' + when : ''}`;
-      el.style.display = 'block';
-    }).catch(() => {});
-  })();
-</script>
+<script src="js/tracker-portrait.js"></script>
+<script src="js/portrait.js"></script>
+<script src="js/home.js"></script>
 </body>
 </html>

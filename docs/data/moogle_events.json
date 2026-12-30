@@ -802,7 +802,7 @@
           {
             "id": "w5_1",
             "week": 5,
-            "name": "Weekly Objective (random standard)",
+            "name": "Complete the duty assigned in your Mogpendium",
             "bonus": 20,
             "requirement": null
           },
@@ -850,10 +850,10 @@
           {
             "id": "m5",
             "week": 5,
-            "name": "Delubrum Reginae OR clear Pilgrim's Traverse x4",
+            "name": "Clear Delubrum Reginae (normal) once OR clear 4 areas of Pilgrim's Traverse",
             "bonus": 30,
             "tokens": 1,
-            "requirement": "Delubrum Reginae (Savage) doesn't count; a Pilgrim's Traverse ‘area’ is any 10-floor set. Week 5 pays 30 instead of 10"
+            "requirement": "Each 10-floor set counts as one area. Delubrum Reginae (Savage) does not count."
           },
           {
             "id": "m6",

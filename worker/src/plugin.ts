@@ -26,9 +26,11 @@ async function readPlan(env: Env, saveId: number, event: string) {
   const quantity = (value: unknown, fallback: number) =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? Math.min(value,9999) : fallback;
   const wishlist: Record<string,{qty:number,bought:number}> = {};
+  const ignored: string[] = [];
   for (const [id,entry] of entries(row.wishlist)) {
     if (!/^[a-z0-9_-]{1,80}$/.test(id) || !entry || typeof entry !== 'object') continue;
     const item = entry as Record<string,unknown>;
+    if (item.state === 'ignored') ignored.push(id);
     if (item.state === 'wished') {
       wishlist[id] = { qty: Math.max(1,quantity(item.qty,1)), bought: quantity(item.qtyPurchased,0) };
     }
@@ -36,7 +38,7 @@ async function readPlan(env: Env, saveId: number, event: string) {
   const completed = [row.weekly_objectives,row.standard_objectives,row.minimog_challenges,row.ultimog_challenges]
     .flatMap(entries).filter(([id,done]) => done === true && /^[a-z0-9_-]{1,80}$/.test(id)).map(([id]) => id);
   return jsonResponse({ goal: Number.isInteger(goal) && goal >= 1 && goal <= 255 ? goal : 25,
-    event, wishlist, completed, hasMoogle: row.wishlist != null });
+    event, wishlist, ignored, completed, hasMoogle: row.wishlist != null });
 }
 const materials = ['thav_scalepowder','tortured','sorrowful','harrowing','bitter_memories',
   'loathsome_memories','haunting','vexatious','timeworn_artifact','compact_axle',
@@ -54,7 +56,13 @@ function normalize(b: Record<string, any>) {
     const { series, level, xp, claimed } = b.pvp;
     if (!count(series,255) || !series || !count(level,255) || !level ||
         !count(xp,65535) || !count(claimed,level)) return null;
-    result.pvp = { series, level, xp, claimed };
+    const matches = b.pvp.matches;
+    // [Unix seconds, mode, result, XP], newest first. Replace as a single
+    // rolling window so retries are idempotent and opting out removes it.
+    if (matches !== undefined && (!Array.isArray(matches) || matches.length > 50 ||
+        matches.some((row: unknown) => !Array.isArray(row) || row.length !== 4 ||
+          !count(row[0],4294967295) || !count(row[1],3) || !count(row[2],5) || !count(row[3],65535)))) return null;
+    result.pvp = { series, level, xp, claimed, matches };
   }
   if (b.moogle != null) {
     const { event, tomes } = b.moogle;
@@ -77,6 +85,12 @@ function normalize(b: Record<string, any>) {
           Object.entries(book).some(([id,state]) => !/^(first_)?(w[1-6]_1|m[1-6]|u1)$/.test(id) ||
             (state !== 'claimed' && state !== 'complete'))) return null;
       moogle.book = book;
+    }
+    const weekly = b.moogle.weekly;
+    if (weekly != null) {
+      if (book == null || !count(weekly.week,6) || weekly.week < 1 ||
+          typeof weekly.duty !== 'string' || !/^[a-z0-9_-]{1,64}$/.test(weekly.duty)) return null;
+      moogle.weekly = { week: weekly.week, duty: weekly.duty };
     }
     result.moogle = moogle;
   }

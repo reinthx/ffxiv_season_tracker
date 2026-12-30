@@ -1,3 +1,46 @@
+:root { --card-scene:url(/backdrops/dusk.jpg); }
+[data-theme="midnight"] { --card-scene:url(/backdrops/midnight.jpg); }
+[data-theme="dawn"] { --card-scene:url(/backdrops/dawn.jpg); }
+[data-theme="aether"] { --card-scene:url(/backdrops/aether.jpg); }
+[data-theme="arr"] { --card-scene:url(/backdrops/arr.jpg); }
+[data-theme="hw"] { --card-scene:url(/backdrops/hw.png); }
+[data-theme="sb"] { --card-scene:url(/backdrops/sb.jpg); }
+[data-theme="shb"] { --card-scene:url(/backdrops/shb.jpg); }
+[data-theme="ew"] { --card-scene:url(/backdrops/ew.jpg); }
+[data-theme="dt"] { --card-scene:url(/backdrops/dt.jpg); }
+[data-theme="evercold"] { --card-scene:url(/backdrops/evercold.jpg); }
+
+.art-credit { font-size:11px; text-align:center; color:var(--text-muted); margin:24px 0 8px; }
+.connection-shortcut { display:block; font-size:13px; text-decoration:none; text-align:center; padding:9px; color:var(--text); }
+.connection-shortcut:hover { background:var(--gold-dim); border-radius:8px; }
+.standing-crop { transform:scale(3.65); transform-origin:50% 11%; }
+:root { --scene-tint:linear-gradient(115deg,color-mix(in srgb,var(--gold) 30%,transparent),color-mix(in srgb,var(--gold) 8%,transparent) 62%,color-mix(in srgb,var(--gold) 25%,transparent)); }
+
+/* Keep each tracker in a familiar hue family while matching the theme. */
+:root                     { --series-ink:#80bde9; --moogle-ink:#eabe7d; --relic-ink:#c1a4ed; }
+[data-theme="midnight"]   { --series-ink:#55caff; --moogle-ink:#ffcd4d; --relic-ink:#dc97ff; }
+[data-theme="dawn"]       { --series-ink:#15537b; --moogle-ink:#883f0c; --relic-ink:#683485; }
+[data-theme="aether"]     { --series-ink:#46e2ed; --moogle-ink:#ffbc91; --relic-ink:#afadff; }
+[data-theme="arr"]        { --series-ink:#91bcdf; --moogle-ink:#ff957c; --relic-ink:#e0a2d5; }
+[data-theme="hw"]         { --series-ink:#94d4ff; --moogle-ink:#f4d7a7; --relic-ink:#bca5ff; }
+[data-theme="sb"]         { --series-ink:#67cfda; --moogle-ink:#ffa45e; --relic-ink:#ff95c5; }
+[data-theme="shb"]        { --series-ink:#84abff; --moogle-ink:#ffd58a; --relic-ink:#d491ff; }
+[data-theme="ew"]         { --series-ink:#70bcff; --moogle-ink:#ffb594; --relic-ink:#ebacf8; }
+[data-theme="dt"]         { --series-ink:#42e5c6; --moogle-ink:#ffcb59; --relic-ink:#f597e3; }
+[data-theme="evercold"]   { --series-ink:#8ae8ff; --moogle-ink:#ffd0b6; --relic-ink:#b5b2ff; }
+[data-section="home"] { --accent:var(--text); }
+[data-section="series"] { --accent:var(--series-ink); }
+[data-section="moogle"] { --accent:var(--moogle-ink); }
+[data-section="artifacts"] { --accent:var(--relic-ink); }
+#site-nav [data-section] {
+  padding:5px 14px; font-size:.78rem; color:var(--accent); text-decoration:none;
+  border-radius:20px; border:1px solid color-mix(in srgb,var(--accent) 40%,var(--border));
+}
+#site-nav :is([aria-current],a:hover,a:focus-visible) {
+  border-color:var(--accent); background:color-mix(in srgb,var(--accent) 14%,transparent);
+}
+#site-nav [aria-current] { font-weight:700; }
+
 /* ── Base Theme (Dusk) ────────────────────────────── */
 :root {
   --gold:       #c8a96e;
@@ -582,9 +625,7 @@ select option, select optgroup { background: var(--input-bg); color: var(--input
 }
 
 /* ── Progress card portrait background ──────────────────── */
-#progress-portrait-bg,
-#tomes-portrait-bg,
-#f-tomes-portrait-bg {
+#progress-portrait-bg {
   display: none;
   position: absolute; top: 0; right: 0;
   width: 300px; height: 100%;
@@ -598,8 +639,6 @@ select option, select optgroup { background: var(--input-bg); color: var(--input
   -webkit-mask-image: linear-gradient(to left, rgba(0,0,0,1) 30%, rgba(0,0,0,0) 100%);
 }
 
-/* ── XP sparkline ───────────────────────────────────── */
-#xp-sparkline svg { display: block; width: 100%; height: 80px; }
 
 /* ── Confetti canvas ────────────────────────────────── */
 #confetti-canvas {
@@ -680,23 +719,6 @@ select option, select optgroup { background: var(--input-bg); color: var(--input
 .divider-rune { display: flex; align-items: center; gap: 14px; max-width: 400px; margin: 28px auto 0; opacity: 0.35; }
 .divider-rune::before, .divider-rune::after { content: ''; flex: 1; height: 1px; background: var(--border-gold); }
 
-/* ── Shop rows (Moogle Tracker) ──────────────────────── */
-.shop-row {
-  display: flex; align-items: center; gap: 12px; padding: 10px 14px;
-  border-radius: 8px; border: 1px solid var(--border); border-left: 3px solid var(--border);
-  cursor: pointer; transition: background 0.15s, opacity 0.15s; margin-bottom: 6px; background: transparent;
-}
-.shop-row:hover              { background: rgba(255,255,255,0.04); }
-.shop-row.is-wished          { border-left-color: var(--gold);  background: var(--gold-dim); }
-.shop-row.is-wished:hover    { background: rgba(200,169,110,0.18); }
-.shop-row.is-purchased       { border-left-color: var(--green); background: rgba(74,222,128,0.06); }
-.shop-row.is-purchased:hover { background: rgba(74,222,128,0.12); }
-.shop-row.is-collected       { border-left-color: var(--blue);  background: rgba(91,160,224,0.06); }
-.shop-row.is-collected:hover { background: rgba(91,160,224,0.12); }
-.shop-row.is-dim             { opacity: 0.45; }
-.shop-row.is-ignored         { opacity: 0.3; border-left-color: transparent; }
-.shop-row.is-ignored:hover   { opacity: 0.6; }
-.shop-row-actions            { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 @media (max-width: 540px) { #modal-desc { display: none !important; } }
 
 #item-modal-overlay { box-sizing: border-box; position: fixed; inset: 0; background: rgba(0,0,0,0.78); backdrop-filter: blur(5px); z-index: 300; display: none; align-items: center; justify-content: center; padding: 16px; }

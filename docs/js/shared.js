@@ -165,3 +165,19 @@ fetch('/data/version.json').then(r => { if (!r.ok) throw new Error(); return r.j
   el.innerHTML = `build <a href="https://github.com/reinthx/ffxiv_season_tracker/commit/${v.commit}" target="_blank" rel="noopener" style="color:inherit;">${short}</a>${when ? ' · ' + when : ''}`;
   el.style.display = 'block';
 }).catch(() => {});
+
+function connectionKey(user) {
+  return 'aetherlog:show-sync:' + (user.discordId || user.id || user.username);
+}
+function showConnection(user) {
+  try { return !!user && localStorage.getItem(connectionKey(user)) === '1'; }
+  catch { return false; }
+}
+function addConnectionShortcut(user, menu) {
+  if (!menu || !showConnection(user)) return;
+  const link = document.createElement('a');
+  link.href = '/connect/';
+  link.textContent = 'Sync settings';
+  link.className = 'connection-shortcut';
+  menu.insertBefore(link,menu.lastElementChild);
+}
