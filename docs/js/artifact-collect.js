@@ -155,17 +155,21 @@ function _artApplyAchievementIds(ownedIds) {
 async function checkArtifactsViaCollect(onlyExpKey = null, forceLatest = false) {
   if (typeof artReadOnly === 'function' && artReadOnly()) return;
   if (!ART_CHAR.lodestoneId) { showToast('Link a character first.'); return; }
+  const lid = ART_CHAR.lodestoneId;
+  const view = ART_SEL;
+  const current = () => ART_CHAR.lodestoneId === lid && ART_SEL === view && !artReadOnly();
   // Auto-checks can fire before the data JSON arrives (e.g. right after
   // linking) — make sure the achievement maps are loaded first.
   if (!ARTIFACTS.length && typeof artLoadData === 'function') {
     try { await artLoadData(); } catch {}
   }
-  const lid = ART_CHAR.lodestoneId;
+  if (!current()) return;
   _artSetChecking(true);
   try {
     // ── Force-sync rate limit: Lodestone re-parses are expensive ──
     if (forceLatest) {
       const gate = await _artForceAllowed(lid);
+      if (!current()) return;
       if (!gate.ok) {
         showToast(`Lodestone sync already requested today. Try again in ${gate.hoursLeft}h.`);
         return;
@@ -192,7 +196,7 @@ async function checkArtifactsViaCollect(onlyExpKey = null, forceLatest = false) 
     if (forceLatest) url += '&latest=true';
     const resp = await fetch(url, { headers: { Accept: 'application/json' } });
     if (!resp.ok) {
-      showToast('Character not found on FFXIV Collect. Visit ffxivcollect.com to register your character.');
+      if (current()) showToast('Character not found on FFXIV Collect. Visit ffxivcollect.com to register your character.');
       return;
     }
     let charData = await resp.json();
@@ -213,15 +217,16 @@ async function checkArtifactsViaCollect(onlyExpKey = null, forceLatest = false) 
 
     _artSaveCache(lid, charData);
     await _artSaveCloudCache(lid, charData, forceLatest);
+    if (!current()) return;
 
     const newly = _artMaybeAutoTrack(charData.achievements?.ids);
     const { marked, mapped } = _artApplyAchievementIds(charData.achievements?.ids);
     if (typeof artRenderAll === 'function') artRenderAll();
     showToast(_artCheckToast(newly, marked, false, mapped));
   } catch (e) {
-    showToast('FFXIV Collect check failed: ' + e.message);
+    if (current()) showToast('FFXIV Collect check failed: ' + e.message);
   } finally {
-    _artSetChecking(false);
+    if (current()) _artSetChecking(false);
   }
 }
 

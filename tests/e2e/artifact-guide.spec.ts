@@ -157,7 +157,7 @@ test('guide keeps focus on the furthest class, not a fresh one', async ({ page }
   await expect(page.locator('#art-guide .art-stephero')).toHaveAttribute('data-step', '4');
   await expect(page.locator('#art-guide .art-stephero')).toContainText('Change of Arms');
   // The fresh class's step 1 is still reachable, tucked in "Also in progress".
-  await expect(page.locator('#art-guide .art-inprog')).toContainText('Also in progress');
+  await expect(page.locator('#art-guide .art-inprog')).toContainText('Other weapon steps');
   await expect(page.locator('#art-step-1')).toHaveAttribute('data-status', 'open');
   expect(errors).toEqual([]);
 });
@@ -192,7 +192,7 @@ test('quest walkthrough links use the corrected wiki slug', async ({ page }) => 
   await page.locator('#art-job-chips button', { hasText: 'AST' }).evaluate(el => (el as HTMLButtonElement).click());
   await checkAllPrereqs(page);
   await expect(page.locator('#art-step-1 .art-questwalk')).toContainText('Quest walkthrough');
-  await expect(page.locator('#art-step-1 a[href*="Resistance_Is_(Not)_Futile"]')).toHaveCount(1);
+  await expect(page.locator('#art-step-1 a[href*="Fire_in_the_Forge"]')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 

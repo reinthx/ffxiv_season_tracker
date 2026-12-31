@@ -10,7 +10,7 @@
     { href: '/',        label: 'Home',            match: p => p === '/' },
     { href: '/series/', label: 'Series Tracker',  match: p => p.startsWith('/series') },
     { href: '/moogle/', label: 'Moogle Tracker', match: p => p.startsWith('/moogle') },
-    { href: '/artifacts/', label: 'Artifact Hub', match: p => p.startsWith('/artifacts') },
+    { href: '/artifacts/', label: 'Artifact Hub', match: p => p === '/artifacts/' || p === '/artifacts' || p === '/artifacts/index.html' },
   ];
 
   function injectNav() {
@@ -23,7 +23,7 @@
         ? `<span data-section="${section}" aria-current="page">${page.label}</span>`
         : `<a data-section="${section}" href="${page.href}">${page.label}</a>`;
     }).join('');
-    el.innerHTML = `<nav style="margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;">${items}</nav>`;
+    el.innerHTML = `<nav aria-label="Main navigation" style="margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;">${items}</nav>`;
   }
 
   if (document.readyState === 'loading') {

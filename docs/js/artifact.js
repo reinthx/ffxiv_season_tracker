@@ -143,7 +143,10 @@ window.addEventListener('hashchange', () => {
 // ── Passive history (zero-input snapshots) ────────────
 // One entry per day per expansion: {d:'YYYY-MM-DD', f:finishedStages, w:weaponsDone}.
 // Recorded automatically inside artPersist() — no buttons, no session counters.
-function artHistKey(expKey) { return 'artifact-history:' + expKey; }
+function artHistKey(expKey) {
+  const character = artCharacterKey();
+  return 'artifact-history:' + expKey + (character ? ':' + character : '');
+}
 
 function artHistLoad(expKey) {
   try {
@@ -218,20 +221,53 @@ function artHistSummary() {
 }
 
 // ── Persistence (L1) ──────────────────────────────────
+function artCharacterKey() {
+  if (ART_CHAR.lodestoneId) return String(ART_CHAR.lodestoneId);
+  return ART_CHAR.name ? JSON.stringify([ART_CHAR.name, ART_CHAR.world]) : '';
+}
+
+function artProgressKey(expKey) {
+  const character = artCharacterKey();
+  return 'artifact:' + expKey + ':' + (character || 'guest');
+}
+
 function artPersist(expKey) {
   try {
-    localStorage.setItem('artifact:' + expKey, JSON.stringify(_artSelFor(expKey)));
+    localStorage.setItem(artProgressKey(expKey), JSON.stringify(_artSelFor(expKey)));
   } catch {}
   artRecordHist(expKey);
 }
 
-function artLoadPersisted() {
+function artLoadPersisted(allowLegacy = false) {
+  ART_SEL = {};
+  const character = artCharacterKey();
   for (const e of ARTIFACTS) {
     try {
-      const raw = localStorage.getItem('artifact:' + e.key);
+      const key = artProgressKey(e.key);
+      const legacy = 'artifact:' + e.key;
+      const owner = localStorage.getItem(legacy + ':legacy-owner');
+      let raw = localStorage.getItem(key);
+      if (!raw && !character && !owner) raw = localStorage.getItem(legacy);
+      if (!raw && character && allowLegacy && (!owner || owner === character)) {
+        raw = localStorage.getItem(legacy + ':guest') || localStorage.getItem(legacy);
+        if (raw) {
+          localStorage.setItem(key, raw);
+          localStorage.setItem(legacy + ':legacy-owner', character);
+        }
+      }
       if (raw) { ART_SEL[e.key] = JSON.parse(raw); artNormalize(e.key); }
     } catch {}
   }
+}
+
+function artBeforeCharacterChange() {
+  for (const [key, timer] of Object.entries(_artFlushTimer)) {
+    clearTimeout(timer);
+    artFlushSave(key);
+  }
+  _artFlushTimer = {};
+  _artLastFlushedHash = {};
+  _artLastAcked = {};
 }
 
 // Heal incoherent states (legacy saves, share links, other devices): any
@@ -394,43 +430,36 @@ function artScrollToPrereq() {
 // Continue button in the guide header: jump to the current step hero (or the
 // unlock bubble when the frontier is gated). Confirms with a toast naming the
 // step + its need so the click lands unmistakably.
-function artContinueFromUnlock(expKey) {
-  const exp = ARTIFACTS.find(e => e.key === expKey);
-  const el = document.querySelector('#art-guide .art-stephero')
-    || document.querySelector('#art-guide .art-unlockhero')
-    || document.getElementById('art-prereq');
+function artContinueFromUnlock() {
+  const el = artNextActionTarget();
   if (!el) return;
   artOpenAncestors(el);
   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   artFlashEl(el);
-  const n = el.dataset ? el.dataset.step : null;
-  const st = exp && n != null ? (exp.steps || []).find(s => String(s.n) === String(n)) : null;
-  if (st) {
-    const g = artGrindForStep(exp, st);
-    const what = st.kind === 'onetime' ? `Once ever · need ${g.need}` : `Need ${g.need} ${st.item || ''}`;
-    showToast(`Step ${st.n} · ${st.quest} — ${what}.`);
-    return;
-  }
-  showToast('Check off the unlock list to open step 1.');
 }
 
 // ── Prerequisite requirements (honor-system checkboxes) ───
 // A step only shows once its own requirements are checked (or it's done).
 // Keys are the requirement texts (stable strings).
 function artReqKey(r) {
-  return typeof r === 'string' ? r : (r.t || '');
+  return typeof r === 'string' ? r : (r.legacyKey || r.t || '');
 }
 function artReqDone(expKey, r) {
   return !!_artSelFor(expKey).reqs[artReqKey(r)];
 }
 function artToggleReq(expKey, reqText) {
   if (artReadOnly()) return;
+  const fromChecklist = document.activeElement?.matches('[data-art-req]');
   const sel = _artSelFor(expKey);
   if (sel.reqs[reqText]) delete sel.reqs[reqText];
   else sel.reqs[reqText] = true;
   artPersist(expKey);
   artScheduleSave(expKey);
   artRefreshExp(expKey);
+  if (fromChecklist) {
+    const next = document.querySelector('#art-prereq input') || artNextActionTarget();
+    next?.focus({preventScroll:true});
+  }
 }
 
 // ── Quest-order gating ────────────────────────────────
@@ -456,7 +485,16 @@ function artStepDone(exp, job, st) {
   return st.kind === 'onetime' ? artIsStepDone(exp.key, '*', st.n) : artIsStepDone(exp.key, job, st.n);
 }
 function artStepReqsOk(exp, st) {
-  return (st.requirements || []).every(r => artReqDone(exp.key, r));
+  return (st.requirements || []).every(r => artReqSatisfied(exp, st, r));
+}
+function artReqSatisfied(exp, st, r) {
+  if (artReqDone(exp.key, r)) return true;
+  // These story quests are shared by all weapons. An owned weapon at this
+  // stage (or a completed sibling in a parallel group) proves the unlock.
+  if (st.parallel) {
+    return exp.steps.some(s => s.parallel === st.parallel && artIsStepDone(exp.key, '*', s.n));
+  }
+  return (exp.jobs || []).some(job => artStepDone(exp, job, st));
 }
 function artReachable(exp, job) {
   const s = new Set();
@@ -537,14 +575,14 @@ function artToggleStep(expKey, job, n) {
   const sel = _artSelFor(expKey);
   const k = artStepKey(expKey, job, n);
   const cur = artStepState(expKey, job, n);
-  if (cur === 'plugin-owned') {
-    showToast('Completed through a weapon detected by Aetherlog.');
-    return;
-  }
   // Collect-confirmed ownership is factual (achievements are permanent) —
   // it can't be unchecked. Ignore-state stays available via future UI.
   if (cur === 'collect-owned') {
     showToast('Already confirmed owned via FFXIV Collect — can’t be unchecked.');
+    return;
+  }
+  if (cur === 'plugin-owned') {
+    showToast('Completed through a weapon detected by the Aetherlog plugin.');
     return;
   }
   const exp = ARTIFACTS.find(e => e.key === expKey);
@@ -560,33 +598,17 @@ function artToggleStep(expKey, job, n) {
   if (!wasComplete && nowComplete && typeof fireArtConfetti === 'function') fireArtConfetti();
 }
 
-// Bulk step toggle for the guide card: steps aren't class-based, so the card
-// offers one "Completed" switch that marks/unmarks every tracked class at once.
-function artToggleStepAll(expKey, n) {
+// A guide completion is either a single weapon turn-in or a shared quest.
+function artCompleteGuideStep(expKey, n, job) {
   if (artReadOnly()) return;
-  const exp = ARTIFACTS.find(e => e.key === expKey);
-  if (!exp) return;
-  const sel = _artSelFor(expKey);
   const st = artFindStep(expKey, n);
-  const isOT = !!(st && st.kind === 'onetime');
-  const jobs = isOT ? ['*'] : (exp.jobs || []).filter(j => sel.jobs[j]);
-  if (!jobs.length) return;
-  const reps = (exp.steps || []).filter(s => s.kind !== 'onetime');
-  const jobDone = j => reps.length > 0 && reps.every(s => artIsStepDone(expKey, j, s.n));
-  const before = new Map(jobs.map(j => [j, jobDone(j)]));
-  const allDone = jobs.every(j => artIsStepDone(expKey, j, n));
-  for (const j of jobs) {
-    const k = artStepKey(expKey, j, n);
-    // Collect-confirmed ownership is factual — never unchecked.
-    if (['collect-owned', 'plugin-owned'].includes(artStepState(expKey, j, n))) continue;
-    sel.steps[k] = allDone ? 'tracked' : 'done';
-    if (!allDone) artCascadePrior(expKey, j, n, 'done');
-  }
-  artPersist(expKey);
-  artScheduleSave(expKey);
-  if (typeof artRenderAll === 'function') artRenderAll();
-  const anyNew = jobs.some(j => !isOT && !before.get(j) && jobDone(j));
-  if (anyNew && typeof fireArtConfetti === 'function') fireArtConfetti();
+  const exp = ARTIFACTS.find(e => e.key === expKey);
+  if (!st || !exp || artIsStepDone(expKey, job, n)) return;
+  const tracked = _artSelFor(expKey).jobs;
+  const jobs = job === '*' && st.kind === 'onetime' ? Object.keys(tracked) : [job];
+  if (!jobs.some(j => tracked[j] && artReachable(exp, j).has(st.n))) return;
+  artToggleStep(expKey, job, n);
+  artFocusNextAction();
 }
 
 // "Review Completed Quests": open + scroll the shrunk completed-guide review
@@ -624,7 +646,7 @@ function artJobsNeedingStep(exp, n) {
 
 // Grind plan: need = perWeapon × jobsNeeding − have; runs = ceil(need / yield).
 // One-time steps count once globally with per-item lines.
-function artGrindForStep(exp, step) {
+function artGrindForStep(exp, step, readyJobs) {
   const sel = _artSelFor(exp.key);
   if (step.kind === 'onetime') {
     const jobs = (exp.jobs || []).filter(j => sel.jobs[j]);
@@ -640,7 +662,7 @@ function artGrindForStep(exp, step) {
     const best = lines.map(l => l.best).filter(Boolean).sort((a, b) => a.runs - b.runs)[0] || null;
     return { needers: ['∗'], have: 0, gross: lines.reduce((t, l) => t + l.perWeapon, 0), need, sources: [], best, lines };
   }
-  const needers = artJobsNeedingStep(exp, step.n);
+  const needers = artJobsNeedingStep(exp, step.n).filter(j => !readyJobs || readyJobs.includes(j));
   // Split-farm steps (e.g. step 2's 20/20/20 memories) track each type under
   // its own sub-key — the total is the sum of those, never a separate
   // aggregate key (which made the stockpile impossible to lower).
@@ -657,10 +679,18 @@ function artGrindForStep(exp, step) {
     if (!anyDone) billable = Math.max(0, needers.length - step.firstFree);
   }
   const gross = step.perWeapon * billable;
-  const need = Math.max(0, gross - have);
-  const sources = (step.sources || []).map(s => ({ ...s, ...artSourceRuns(need, s) }));
+  const lines = subItems.map(item => {
+    const have = haveOf(item.key);
+    const need = Math.max(0, item.perWeapon * billable - have);
+    const sources = (step.sources || []).filter(s => s.itemKey === item.key)
+      .map(s => ({ ...s, ...artSourceRuns(need, s) }));
+    const best = sources.filter(s => s.runs != null).sort((a,b) => a.runs - b.runs)[0] || null;
+    return { ...item, have, need, sources, best };
+  });
+  const need = lines.length ? lines.reduce((sum, item) => sum + item.need, 0) : Math.max(0, gross - have);
+  const sources = lines.length ? [] : (step.sources || []).map(s => ({ ...s, ...artSourceRuns(need, s) }));
   const best = sources.filter(s => s.runs != null).sort((a, b) => a.runs - b.runs)[0] || null;
-  return { needers, have, gross, need, sources, best, free: needers.length - billable, billable };
+  return { needers, have, gross, need, sources, best, lines, free: needers.length - billable, billable };
 }
 
 // Parse a drop probability from a source's free-text rate ("Random drop (~61%)",
@@ -696,14 +726,15 @@ function artRuns(x) {
 }
 
 // ── Cloud (dirty-gated, debounced) ────────────────────
-async function artInitCloud() {
+async function artInitCloud(waitForProgress = false) {
   try {
     const r = await fetch('/api/me', { credentials: 'same-origin' });
     if (!r.ok) return;
     _cloudUser = await r.json();
     if (typeof renderArtAuth === 'function') renderArtAuth();
     await artLoadCloudChars();
-    artLoadFromCloudAll();
+    const progress = artLoadFromCloudAll();
+    if (waitForProgress) await progress;
   } catch {}
 }
 
@@ -737,6 +768,8 @@ function artUseCloudChar(lodestoneId) {
   if (artReadOnly()) return;
   const rec = (_cloudChars || []).find(c => c.lodestoneId === lodestoneId);
   if (!rec) return;
+  const previous = artCharacterKey();
+  artBeforeCharacterChange();
   const manual = rec.lodestoneId?.startsWith('manual:');
   ART_CHAR = {
     name: rec.characterName,
@@ -749,7 +782,9 @@ function artUseCloudChar(lodestoneId) {
     charTitle: rec.lodestoneTitle || null,
     freeCompany: rec.lodestoneFC || null,
   };
+  if (previous !== artCharacterKey()) artLoadPersisted(!previous);
   artSaveChar();
+  artRenderAll();
   if (typeof renderArtChar === 'function') renderArtChar();
   if (typeof renderArtCharSwitcher === 'function') renderArtCharSwitcher();
 
@@ -762,7 +797,10 @@ function artScheduleSave(expKey) {
   if (_artViewingShare) return;
   if (!_cloudUser || !ART_CHAR.lodestoneId) return;
   clearTimeout(_artFlushTimer[expKey]);
-  _artFlushTimer[expKey] = setTimeout(() => artFlushSave(expKey), 1000);
+  _artFlushTimer[expKey] = setTimeout(() => {
+    delete _artFlushTimer[expKey];
+    artFlushSave(expKey);
+  }, 1000);
 }
 
 async function artFlushSave(expKey) {
@@ -791,20 +829,25 @@ async function artFlushSave(expKey) {
 async function artLoadFromCloudAll() {
   if (!_cloudUser) return;
   const character = ART_CHAR.lodestoneId;
+  const identity = artCharacterKey();
+  const view = ART_SEL;
   const keys = _artExpKey() ? [_artExpKey()] : ARTIFACTS.map(e => e.key);
   for (const k of keys) {
     if (_artViewingShare && k === _artShareExp) continue; // never clobber a share view
     try {
       const qp = ART_CHAR.lodestoneId ? '?character=' + encodeURIComponent(ART_CHAR.lodestoneId) : '';
       const ack = _artLastAcked[k];
+      const hash = artContentHash(k);
       const r = await fetch('/api/artifacts/' + encodeURIComponent(k) + qp, {
         credentials: 'same-origin',
         headers: ack?.updatedAt ? { 'If-Modified-Since': ack.updatedAt } : {},
       });
-      if (character !== ART_CHAR.lodestoneId) return;
+      if (identity !== artCharacterKey() || view !== ART_SEL) return;
       if (r.status === 304) continue;
       if (!r.ok) continue;
       const d = await r.json();
+      if (identity !== artCharacterKey() || view !== ART_SEL) return;
+      if ((character && d.lodestoneId != null && d.lodestoneId !== character) || hash !== artContentHash(k)) continue;
       const jobs = JSON.parse(d.trackedJobs || '[]');
       const sel = _artSelFor(k);
       sel.jobs = {};
@@ -889,6 +932,8 @@ function artShowResult(resEl, entry) {
 
 function artUseCharacter(name, world, lodestoneId, avatarUrl) {
   if (typeof artReadOnly === 'function' && artReadOnly()) return;
+  const previous = artCharacterKey();
+  artBeforeCharacterChange();
   ART_CHAR = { name, world, lodestoneId, avatarUrl: avatarUrl || null };
   // Pull the full-body portrait from the shared Lodestone cache (series/moogle lookups)
   try {
@@ -898,20 +943,30 @@ function artUseCharacter(name, world, lodestoneId, avatarUrl) {
     if (hit?.activeClass && !ART_CHAR.activeClass) ART_CHAR.activeClass = hit.activeClass;
     if (hit?.activeClassLevel && !ART_CHAR.activeClassLevel) ART_CHAR.activeClassLevel = hit.activeClassLevel;
   } catch {}
+  if (previous !== artCharacterKey()) artLoadPersisted(!previous);
   artSaveChar();
+  const form = document.getElementById('art-char-form');
+  const section = form?.closest('.char-card-section');
+  const toggle = section?.querySelector('.char-card-header');
+  if (form?.contains(document.activeElement)) toggle?.focus();
   if (typeof renderArtChar === 'function') renderArtChar();
   if (typeof renderArtCharSwitcher === 'function') renderArtCharSwitcher();
   artLoadFromCloudAll();
   showToast('Character set: ' + name);
-  document.querySelector('.char-card-section')?.classList.remove('open');
+  section?.classList.remove('open');
+  toggle?.setAttribute('aria-expanded', 'false');
+  artRenderAll();
   // A fresh link implies consent to check — run the Collect sync right away.
   if (lodestoneId && typeof checkArtifactsViaCollect === 'function') checkArtifactsViaCollect();
 }
 
 function artClearCharacter() {
   if (typeof artReadOnly === 'function' && artReadOnly()) return;
+  artBeforeCharacterChange();
   ART_CHAR = { name: null, world: null, lodestoneId: null, avatarUrl: null };
+  artLoadPersisted();
   artSaveChar();
+  artRenderAll();
   if (typeof renderArtChar === 'function') renderArtChar();
   if (typeof renderArtCharSwitcher === 'function') renderArtCharSwitcher();
 }
@@ -939,7 +994,7 @@ async function artPageInit() {
   artLoadChar();
   buildWorldSelect('art-char-world');
   await artLoadData();
-  artLoadPersisted();
+  artLoadPersisted(true);
   // Share links (#art=…&sh=1) overlay one expansion + character read-only,
   // after local data loads so Back-to-yours can restore it.
   if (artDecodeShare() && _artShareExp) {
@@ -953,12 +1008,15 @@ async function artPageInit() {
       }
     } catch {}
   }
-  await artInitCloud();
+  const job = isExpPage && !_artViewingShare ? new URLSearchParams(location.search).get('job') : '';
+  await artInitCloud(!!job);
+  const resumed = job && artSetResumeFocus(job);
   checkPluginOnReturn(() => _cloudUser && !_artViewingShare && ART_CHAR.lodestoneId, async () => {
     await artLoadCloudChars();
-    if (typeof artRenderAll === 'function') artRenderAll();
+    artRenderAll();
   });
   if (typeof artRenderAll === 'function') artRenderAll();
+  if (resumed) artFocusNextAction();
   if (typeof renderArtChar === 'function') renderArtChar();
 }
 window.addEventListener('load', artPageInit);

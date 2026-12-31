@@ -303,3 +303,126 @@
   .farm-options label { min-width:0; }
   #farm-plan select { width:100%; font-size:13px; padding:9px 4px; }
 }
+
+.art-exp-nav[hidden] { display:none; }
+.art-exp-nav {
+  display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px;
+  padding:4px; margin-top:16px; border:1px solid var(--border);
+  border-radius:12px; background:var(--card);
+}
+.art-exp-nav a {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  min-height:46px; padding:5px 3px; border-radius:8px;
+  text-decoration:none; color:var(--text); font-size:12px; font-weight:600; line-height:1.25;
+}
+.art-exp-nav small { color:color-mix(in srgb,var(--text-muted) 64%,var(--text)); font-size:10px; font-weight:400; }
+.art-exp-nav a:hover { background:var(--card-hover); }
+.art-exp-nav a[aria-current="page"] {
+  color:var(--accent); background:color-mix(in srgb,var(--accent) 13%,var(--card));
+  box-shadow:inset 0 -2px var(--accent);
+}
+.art-directory { display:grid; gap:12px; margin-bottom:20px; }
+.art-directory-feature {
+  display:flex; align-items:center; min-height:250px; padding:clamp(22px,4vw,46px);
+  border:1px solid #6a5a72; border-radius:18px; color:#fff7e8; text-decoration:none;
+  background:linear-gradient(90deg,#10121ef7 0%,#10121ee8 31%,#10121e25 80%,#10121e40 100%),
+    #10121e var(--card-scene) center 55% / cover no-repeat;
+}
+.art-directory-feature:hover { border-color:#c9b3f5; }
+.art-feature-content { max-width:100%; }
+.art-directory-feature .tracker-eyebrow { color:#e2cdf9; }
+.art-directory-feature h2 { margin:7px 0; font:700 clamp(25px,3.9vw,40px)/1.15 Cinzel,Georgia,serif; }
+.art-directory-feature p { margin:0; color:#e0d7ea; font-size:13px; }
+.art-directory-feature #art-feature-progress { margin-top:10px; color:#f0defb; }
+.art-feature-action {
+  display:inline-flex; align-items:center; gap:12px; margin-top:16px; padding:8px 12px;
+  background:#eadcfa; color:#251e32; border-radius:7px; font-size:13px; font-weight:700;
+}
+.art-directory-feature:hover .art-feature-action { background:#fff4ff; }
+.art-directory-heading { margin:4px 0 0; color:var(--text); font:600 17px/1.25 Inter,sans-serif; }
+.art-directory-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:9px; }
+.art-expansion-card {
+  display:flex; flex-direction:column; gap:4px; padding:13px;
+  border:1px solid var(--border); border-radius:12px; background:var(--card);
+  color:var(--text); text-decoration:none;
+}
+.art-expansion-card:hover { border-color:var(--accent); background:var(--card-hover); }
+.art-expansion-card h3 { margin:0; font-size:14px; }
+.art-directory-expansion,.art-directory-status {
+  color:color-mix(in srgb,var(--text-muted) 64%,var(--text)); font-size:11px;
+}
+.art-directory-status { display:flex; justify-content:space-between; gap:6px; margin-top:auto; padding-top:4px; }
+.art-guide-preview { padding:24px; }
+.art-guide-preview h2 { font:700 21px/1.2 Cinzel,Georgia,serif; margin:6px 0 10px; }
+.art-guide-preview p:last-child { color:var(--text-muted); font-size:13px; }
+.art-exp-nav a:focus-visible,.art-directory a:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.art-tracked-weapons[hidden],.art-next-action[hidden] { display:none; }
+.art-tracked-weapons { margin-bottom:16px; }
+.art-tracked-weapons h3 { margin:12px 0 4px; font-size:13px; }
+.art-tracked-jobs { margin:0; padding:0; list-style:none; }
+.art-tracked-job {
+  display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center;
+  gap:6px; padding:6px 0; border-top:1px solid var(--border);
+}
+.art-tracked-job-info { display:flex; align-items:center; flex-wrap:wrap; gap:2px 8px; min-width:0; }
+.art-tracked-job-info > span {
+  overflow-wrap:anywhere; color:color-mix(in srgb,var(--text-muted) 65%,var(--text)); font-size:12px;
+}
+.art-tracked-job .btn { min-height:40px; padding:5px 10px; font-size:12px; }
+.art-tracked-job-info .btn { gap:5px; padding-inline:4px; color:var(--text); font-weight:700; }
+.art-next-action { min-width:0; }
+.art-action-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.art-action-header .btn { min-height:36px; padding:4px 10px; font-size:12px; }
+.art-action-job { margin:0; font-size:12px; font-weight:700; color:var(--accent); }
+.art-unlock-materials { margin-bottom:12px; color:var(--text); font-size:12px; }
+.art-unlock-materials ul { margin:0; padding-inline-start:18px; }
+.art-unlock-materials p { margin:0; }
+.art-tracker-hero[hidden] { display:none; }
+.art-tracker-hero {
+  grid-template-columns:minmax(0, 1.15fr) minmax(0, 0.9fr) minmax(80px, 0.5fr);
+  min-height:205px; background-position:center, center, center 55%;
+}
+.art-tracker-hero progress {
+  display:block; width:100%; height:8px; margin:8px 0 14px;
+  border:0; border-radius:6px; appearance:none; overflow:hidden;
+  accent-color:#c3adf3; background:#293a51;
+}
+.art-tracker-hero progress:last-child { margin-bottom:0; }
+.art-tracker-hero progress::-webkit-progress-bar { background:#293a51; }
+.art-tracker-hero progress::-webkit-progress-value { background:#c3adf3; }
+.art-tracker-hero progress::-moz-progress-bar { background:#c3adf3; }
+.art-class-panel { margin-bottom:14px; }
+.art-class-panel .card-header-row { gap:10px; flex-wrap:wrap; }
+.art-class-panel .art-jobchips { margin:12px 0; }
+.tracker[data-section="artifacts"] .art-jobchip:not(.is-on) { color:color-mix(in srgb,var(--text) 72%,var(--text-muted)); }
+.art-class-panel .art-overview summary { color:var(--accent); }
+.art-class-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.art-class-actions .btn { min-height:36px; }
+@media (max-width:850px) {
+  .art-tracker-hero { grid-template-columns:1fr; background-position:center, center, right center; }
+}
+@media (max-width:720px) {
+  .art-tracked-job .btn { min-height:44px; }
+  .art-tracked-job-info { align-items:flex-start; flex-direction:column; }
+  .art-tracked-job-info .btn { min-height:32px; }
+  .art-next-action { margin-bottom:14px; }
+  .art-next-action .art-stephero { background:var(--card); border-radius:15px; }
+  .art-next-action .art-unlockhero {
+    padding:14px; border:1px solid var(--border-gold); border-radius:15px; background:var(--card);
+  }
+  .art-next-action :is(.art-stepcard-sub,.art-location p) {
+    color:color-mix(in srgb,var(--text-muted) 65%,var(--text));
+  }
+  .art-next-action .art-stepbreak { margin:8px 0; }
+  .art-guidecard:not(:has(> details)) { display:none; }
+}
+@media (max-width:680px) {
+  .tracker[data-section="artifacts"] .page-header { padding-top:0; }
+  .art-exp-nav { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .art-directory-feature {
+    min-height:215px;
+    background-image:linear-gradient(90deg,#10121ef5 0%,#10121ecf 52%,#10121e60 100%),var(--card-scene);
+    background-position:center,right center;
+  }
+  .art-directory-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

@@ -27,19 +27,59 @@ async function matrixBox(page: Page, n: number) {
   return page.locator('#art-tab-content table span[role="checkbox"]').nth(n);
 }
 
-test('hub landing renders and links into each expansion guide', async ({ page }) => {
+test('hub opens the Resistance guide even when it was the last expansion viewed', async ({ page }) => {
+  // Guide navigation should be testable with fallback fonts and no network.
+  await page.route('https://fonts.googleapis.com/**', route =>
+    route.fulfill({contentType:'text/css', body:''}));
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !m.text().includes('401') && !m.text().includes('404')) errors.push(m.text()); });
+  await page.addInitScript(() => localStorage.setItem('artifact-active-tab','shadowbringers-resistance'));
   await page.goto('/artifacts/');
   await expect(page.locator('#art-expansions')).toContainText('Resistance Weapons');
   await expect(page.locator('h1')).toContainText('Relic Hub');
   // Card navigates to the per-expansion one-page guide.
-  await page.locator('#art-expansions > div', { hasText: 'Resistance Weapons' }).click();
+  const guide = page.getByRole('link', {name:'Resistance Weapons guide'});
+  await expect(guide).toContainText("The Saga of Gunnhildr's Blades");
+  await expect(guide).toHaveCSS('background-image',/forge-splash.webp/);
+  await expect(guide.locator('img')).toHaveCount(0);
+  await guide.focus();
+  await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/expansion(\.html)?\?exp=shadowbringers-resistance/);
   await expect(page.locator('#exp-title')).toContainText('Resistance Weapons');
+  const hero = page.getByRole('region',{name:'Relic progress'});
+  await expect(hero).toBeVisible();
+  await expect(hero).toHaveCSS('background-image', /forge-splash\.webp/);
   await expect(page.locator('#art-guide')).toContainText('Start here');
+  const character = page.getByRole('button', {name:/Link Your Character/});
+  await expect(character).toHaveAttribute('aria-expanded','false');
+  await character.focus();
+  await page.keyboard.press('Space');
+  await expect(character).toHaveAttribute('aria-expanded','true');
+  await expect(page.getByLabel('Character Name')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('expansion shortcuts open the right pages and fit on mobile', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/artifacts/expansion.html?exp=shadowbringers-resistance');
+  const nav = page.getByRole('navigation',{name:'Relic expansions'});
+  await expect(nav.getByRole('link')).toHaveCount(6);
+  await expect(nav.getByRole('link',{name:'Shadowbringers'})).toHaveAttribute('aria-current','page');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const upcoming = nav.getByRole('link',{name:/Heavensward/});
+  await upcoming.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading',{level:1,name:'Anima Weapons'})).toBeVisible();
+  await expect(page.getByText('Guide coming soon.',{exact:true})).toBeVisible();
+  await expect(page.locator('#art-guide-character')).toBeHidden();
+  await expect(nav.getByRole('link',{name:/Heavensward/})).toHaveAttribute('aria-current','page');
+  await nav.getByRole('link',{name:'Shadowbringers'}).click();
+  await expect(page.getByRole('heading',{level:1,name:'Resistance Weapons'})).toBeVisible();
+  await page.getByRole('link',{name:'Artifact Hub'}).click();
+  await expect(page.getByRole('heading',{level:1,name:'Relic Hub'})).toBeVisible();
+  await page.getByText("The Saga of Gunnhildr's Blades",{exact:true}).click();
+  await expect(page.getByRole('heading',{level:1,name:'Resistance Weapons'})).toBeVisible();
 });
 
 test('expansion guide: unlock bubble -> step card -> mark done -> reference', async ({ page }) => {
@@ -59,10 +99,10 @@ test('expansion guide: unlock bubble -> step card -> mark done -> reference', as
 
   await checkAllPrereqs(page);
   await expect(page.locator('#art-step-1')).toBeVisible();
-  await expect(page.locator('#art-step-1')).toContainText('Resistance is Not Futile');
-  await expect(page.locator('#art-step-1')).toContainText('GO HERE');
+  await expect(page.locator('#art-step-1')).toContainText('Fire in the Forge');
+  await expect(page.locator('#art-step-1')).toContainText('Where to go');
   await expect(page.locator('#art-step-1')).toHaveAttribute('data-status', 'open');
-  // Single, non-class-based completion switch for the step
+  // Completion is scoped to the tracked weapon.
   await expect(page.locator('#art-step-1 .art-mark-done')).toBeVisible();
 
   // Full reference sheet aggregates every piece.
@@ -72,7 +112,7 @@ test('expansion guide: unlock bubble -> step card -> mark done -> reference', as
   await markStep(page, 1);
   await expect(page.locator('#art-step-1')).toHaveAttribute('data-status', 'done');
   await expect(page.locator('#art-step-1')).toContainText('Repeat reference');
-  await expect(page.locator('#art-prereq')).toContainText('A Resistance weapon from Fire in the Forge');
+  await expect(page.locator('#art-prereq')).toContainText('A Sober Proposal');
 
   // Sources modal from a step card
   await page.locator('#art-step-1 .art-stepactions button', { hasText: 'Sources' }).first().evaluate(el => (el as HTMLElement).click());
@@ -110,7 +150,7 @@ test('first weapon free: step-1 math charges one fewer weapon', async ({ page })
   });
   await page.goto('/artifacts/expansion.html?exp=shadowbringers-resistance');
   await checkAllPrereqs(page);
-  await expect(page.locator('#art-step-1')).toContainText('first free');
+  await expect(page.locator('#art-step-1')).toContainText('First weapon is free');
   const need = await page.evaluate(() => {
     const g = (window as unknown as { ARTIFACTS: { steps: unknown[] }[] }).ARTIFACTS
       .find((e: unknown) => (e as { key: string }).key === 'shadowbringers-resistance')!;
@@ -133,8 +173,7 @@ test('character switcher lists cloud saves and switches', async ({ page }) => {
   }] }));
   await page.route('/api/artifacts/*', r => r.fulfill({ status: 404 }));
   await page.goto('/artifacts/');
-  await expect(page.locator('#art-onboard')).toContainText('Start here');
-  await page.locator('#art-onboard button', { hasText: 'Pick an expansion' }).click();
+  await page.getByRole('button',{name:/Link Your Character/}).click();
   await expect(page.locator('#art-char-switcher')).toContainText('Test Char');
   await page.locator('#art-char-switcher button', { hasText: 'Test Char' }).click();
   await expect(page.locator('#art-char-display')).toContainText('Test Char');
@@ -349,7 +388,7 @@ test('linking a character auto-runs the Collect check once', async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
-test('guide Completed toggle clears the step for every tracked class', async ({ page }) => {
+test('guide completion records only the selected weapon', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.addInitScript(() => {
@@ -360,11 +399,11 @@ test('guide Completed toggle clears the step for every tracked class', async ({ 
   });
   await page.goto('/artifacts/expansion.html?exp=shadowbringers-resistance');
   await checkAllPrereqs(page);
-  // Steps aren't class-based: one switch clears it for both classes at once.
-  await expect(page.locator('#art-step-1 .art-mark-done')).toContainText('Mark as completed');
-  await markStep(page, 1);
-  await expect(page.locator('#art-step-1 .art-mark-done')).toContainText('Completed');
-  await expect(page.locator('#art-tab-content table span[role="checkbox"][aria-checked="true"]')).toHaveCount(2);
+  const step = page.locator('#art-step-1');
+  await step.getByRole('button',{name:'Mark MNK complete'}).click();
+  await expect(step).toContainText('Resistance Is (Not) Futile');
+  await expect(step.getByRole('button',{name:'Mark AST complete'})).toBeVisible();
+  await expect(page.locator('#art-tab-content table span[role="checkbox"][aria-checked="true"]')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -379,7 +418,7 @@ test('grind sheet lists which classes sit on each step', async ({ page }) => {
   });
   await page.goto('/artifacts/expansion.html?exp=shadowbringers-resistance');
   await expect(page.locator('#art-sheet')).toContainText('Classes');
-  const clsCell = page.locator('#art-sheet tr', { hasText: 'Resistance is Not Futile' }).first();
+  const clsCell = page.locator('#art-sheet tr', { hasText: 'Resistance Is (Not) Futile' }).first();
   await expect(clsCell).toContainText('AST');
   await expect(clsCell).toContainText('MNK');
   expect(errors).toEqual([]);
@@ -421,7 +460,7 @@ test('split-farm stockpile can be lowered (no sticky aggregate)', async ({ page 
   expect(errors).toEqual([]);
 });
 
-test('a finished class keeps the guide folded when a new class is added', async ({ page }) => {
+test('a new weapon reopens the guide even when another job is done', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.addInitScript(() => {
@@ -436,11 +475,11 @@ test('a finished class keeps the guide folded when a new class is added', async 
     }));
   });
   await page.goto('/artifacts/expansion.html?exp=shadowbringers-resistance');
-  // MNK is fresh, but AST finished the chain — the guide stays folded.
-  await expect(page.locator('#art-guide')).toBeEmpty();
-  await expect(page.locator('#art-sheet button', { hasText: 'Review Completed Quests' })).toBeVisible();
+  await expect(page.locator('#art-guide .art-stephero')).toContainText('Resistance Is (Not) Futile');
+  await expect(page.locator('#art-step-1')).toContainText('Farm 4 Thavnairian Scalepowder');
+  await expect(page.locator('#art-step-1 .art-record')).toHaveText('Mark MNK complete');
   // The sheet still tells you which class has steps left.
-  await expect(page.locator('#art-sheet tr', { hasText: 'Resistance is Not Futile' }).first()).toContainText('MNK');
+  await expect(page.locator('#art-sheet tr', { hasText: 'Resistance Is (Not) Futile' }).first()).toContainText('MNK');
   expect(errors).toEqual([]);
 });
 

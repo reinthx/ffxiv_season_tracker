@@ -3,6 +3,28 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 let artActiveTab = null;
+let artResumeFocus = null;
+let artResumeFormView = null;
+let updateArtHeroPortrait = null;
+const artMobileGuide = matchMedia('(max-width:720px)');
+artMobileGuide.addEventListener('change', placeArtNextAction);
+
+function placeArtNextAction() {
+  const action = document.getElementById('art-next-action');
+  if (!action) return;
+  if (artMobileGuide.matches) document.getElementById('art-tracker-hero').before(action);
+  else document.getElementById('art-next-desktop')?.append(action);
+}
+
+function artNextActionTarget() {
+  return document.querySelector('#art-next-action :is(.art-stephero,.art-unlockhero,#art-resume-complete)');
+}
+
+function artFocusNextAction() {
+  const target = artNextActionTarget() || document.querySelector('#art-sheet .art-review-btn');
+  target?.focus({preventScroll:true});
+  target?.scrollIntoView({block:'start'});
+}
 
 function artGetActiveTab() {
   if (artActiveTab && ARTIFACTS.some(e => e.key === artActiveTab)) return artActiveTab;
@@ -30,6 +52,11 @@ function switchArtTab(key, scroll) {
   if (scroll !== false) document.getElementById('art-tab-content')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
+function toggleArtCharForm(button) {
+  const section = button.closest('.char-card-section');
+  button.setAttribute('aria-expanded', String(section.classList.toggle('open')));
+}
+
 function renderArtChar() {
   const el = document.getElementById('art-char-display');
   if (!el) return;
@@ -40,15 +67,9 @@ function renderArtChar() {
     : '';
   const clearBtn = `<button class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="artClearCharacter()">✕</button>`;
   renderCharBadge(el, ART_CHAR.name ? ART_CHAR : null, collectBtn + clearBtn);
-  // Same card on hub + sub-pages: auto-open the link form when nothing is
-  // linked yet, collapse it once a character is set (badge shows instead).
-  try {
-    const section = el.closest('.char-card-section');
-    if (section && !section.dataset.userToggled) {
-      if (!ART_CHAR.name) section.classList.add('open');
-      else section.classList.remove('open');
-    }
-  } catch {}
+  const section = el.closest('.char-card-section');
+  if (!section) return;
+  section.querySelector('.char-card-header')?.setAttribute('aria-expanded', String(section.classList.contains('open')));
 }
 
 // Saved-character switcher (Discord cloud saves, created on any tracker).
@@ -77,12 +98,13 @@ function renderArtCharSwitcher() {
 function artRenderAll() {
   renderArtChar();
   renderArtCharSwitcher();
-  renderArtExpPills();
+  renderArtExpansionNav();
   renderArtShareBanner();
-  renderArtOnboard();
   renderArtAllCard();
   renderArtExpansions();
+  renderArtHero();
   renderArtTabContent();
+  renderArtResume();
   renderArtGuide();
   renderArtGallery();
   renderArtGrindSheet();
@@ -92,21 +114,23 @@ function artRenderAll() {
   renderArtTrackedClasses();
 }
 
-// ── Expansion quicknav pills (hub + sub-pages) ───────
-// One pill per expansion in chronological order; live pills link to the
-// expansion guide, coming-soon pills are disabled. Active exp is highlighted.
-function renderArtExpPills() {
-  const el = document.getElementById('art-exp-pills');
+function artExpansionURL(exp) {
+  return '/artifacts/expansion.html?exp=' + encodeURIComponent(exp.key);
+}
+
+function renderArtExpansionNav() {
+  const el = document.getElementById('art-exp-nav');
   if (!el) return;
-  const active = (typeof artGetActiveTab === 'function') ? artGetActiveTab() : null;
-  el.innerHTML = `<nav style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center;" aria-label="Relic expansions">` + ARTIFACTS.map(exp => {
-    const live = exp.status === 'live';
-    const isActive = exp.key === active;
-    const base = `display:inline-flex; align-items:center; gap:5px; padding:5px 14px; border-radius:20px; font-size:0.78rem; font-family:inherit;`;
-    if (!live) return `<span title="Coming soon" style="${base} border:1px solid var(--border); color:var(--text-muted); opacity:0.6; cursor:default;">${exp.glyph || '⚔️'} ${esc(exp.subtitle || exp.name)}</span>`;
-    if (isActive) return `<span style="${base} border:1px solid var(--border-gold); background:var(--gold-dim); color:var(--gold); font-weight:600;">${exp.glyph || '⚔️'} ${esc(exp.subtitle || exp.name)}</span>`;
-    return `<a href="/artifacts/expansion.html?exp=${encodeURIComponent(exp.key)}" style="${base} border:1px solid var(--border); color:var(--text-muted); text-decoration:none;" onmouseover="this.style.borderColor='var(--gold)';this.style.color='var(--gold)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-muted)'">${exp.glyph || '⚔️'} ${esc(exp.subtitle || exp.name)}</a>`;
-  }).join('') + `</nav>`;
+  const active = artGetActiveTab();
+  el.hidden = !ARTIFACTS.length;
+  // Cloud refreshes also render the guide. Keep keyboard focus in the nav.
+  if (el.dataset.active === active) return;
+  el.dataset.active = active;
+  el.innerHTML = ARTIFACTS.map(exp => `
+    <a href="${artExpansionURL(exp)}"${exp.key === active ? ' aria-current="page"' : ''}>
+      ${esc(exp.expansion || exp.subtitle || exp.name)}
+      ${exp.status === 'live' ? '' : '<small>Coming soon</small>'}
+    </a>`).join('');
 }
 
 // ── Zone-map registry ─────────────────────────────
@@ -248,40 +272,28 @@ function artMapPinPct(w) {
 }
 function artWhereHTML(exp, st) {
   const w = st?.where;
-  if (!w) return `<div style="font-size:12px; color:var(--text-muted);">📍 ${esc(st?.questGiver || exp.npc || 'See questline')}</div>`;
+  if (!w) return `<div style="font-size:12px; color:var(--text-muted);">${esc(st?.questGiver || exp.npc || 'See questline')}</div>`;
   const [px, py] = artMapPinPct(w);
-  // Full image, never cropped: pin % maps exactly onto map coords. A wrong
-  // pin is worse than a tall map — cap width instead of cropping height.
-  const mapBlock = w.mapImg
-    ? `<div class="art-mapwrap" style="position:relative; border-radius:8px; overflow:hidden; border:1px solid var(--border); max-width:420px;">
-      <img src="/${w.mapImg}" alt="${esc(w.zone)} map" loading="lazy" style="width:100%; display:block;"
-        onerror="this.style.display='none';this.parentNode.querySelector('.art-map-pin').style.display='none';this.parentNode.querySelector('.art-map-fallback').style.display='block';">
-      <div class="art-map-pin" style="position:absolute; left:${px}%; top:${py}%; transform:translate(-50%,-100%); font-size:22px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.7)); pointer-events:none;">📍</div>
-      <div class="art-map-fallback" style="display:none; padding:12px 10px; text-align:center; background:linear-gradient(135deg, var(--gold-dim), transparent 70%);">
-        <div style="font-size:10px; font-weight:700; letter-spacing:0.12em; color:var(--gold);">📍 GO HERE</div>
-        <div style="font-size:13px; font-weight:700; margin:2px 0;">${esc(w.npc)} · ${esc(w.zone)}</div>
-        <div class="font-cinzel" style="font-size:1.25rem; color:var(--gold); font-weight:700;">X:${w.x} · Y:${w.y}</div>
-      </div>
-    </div>`
-    : `<div style="padding:12px 10px; text-align:center; background:linear-gradient(135deg, var(--gold-dim), transparent 70%); border-radius:8px; border:1px solid var(--border);">
-      <div style="font-size:10px; font-weight:700; letter-spacing:0.12em; color:var(--gold);">📍 GO HERE</div>
-      <div style="font-size:13px; font-weight:700; margin:2px 0;">${esc(w.npc)} · ${esc(w.zone)}</div>
-      <div class="font-cinzel" style="font-size:1.25rem; color:var(--gold); font-weight:700;">X:${w.x} · Y:${w.y}</div>
-    </div>`;
-  return `<div style="border:1px solid var(--border-gold); border-radius:8px; overflow:hidden; margin-bottom:8px; background:var(--card);">
-    <div style="padding:10px;">
-      <div style="font-size:10px; font-weight:700; letter-spacing:0.12em; color:var(--gold); margin-bottom:6px;">📍 GO HERE — ${artNpcTip(w.npc)} · ${esc(w.zone)}</div>
-      ${mapBlock}
+  const coords = `${esc(w.zone)} · X:${w.x.toFixed(1)}, Y:${w.y.toFixed(1)}`;
+  const map = w.mapImg ? `<details class="art-location-map">
+    <summary>Show ${esc(w.zone)} map</summary>
+    <div class="art-mapwrap">
+      <img src="/${esc(w.mapImg)}" alt="${esc(w.zone)} map" loading="lazy"
+        onerror="this.hidden=true;this.nextElementSibling.hidden=true;this.parentNode.querySelector('.art-map-fallback').hidden=false;">
+      <span class="art-map-pin" aria-hidden="true" style="left:${px}%;top:${py}%;">📍</span>
+      <span class="art-map-fallback" hidden>Map unavailable. Use the coordinates above.</span>
     </div>
-    <div style="padding:8px 10px; font-size:11px; border-top:1px solid var(--border);">
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
-        <strong style="font-size:12px;">${artNpcTip(w.npc)}</strong>
-        ${w.hideCopy ? '' : `<button onclick="artCopyCoords(this)" data-zone="${esc(w.zone)}" data-x="${w.x}" data-y="${w.y}" title="Copy map coords"
-          style="font-size:10px; padding:2px 9px; border-radius:12px; cursor:pointer; font-family:inherit; border:1px solid var(--border-gold); background:var(--gold-dim); color:var(--gold);">⧉ copy coords</button>`}
-      </div>
-      ${w.aetheryte ? `<div style="color:var(--text-muted);">🔷 Nearest aetheryte: ${esc(w.aetheryte)}</div>` : ''}
-      ${w.hint ? `<div style="color:var(--text-muted); margin-top:2px;">${artLinkifyNpcs(esc(w.hint))}</div>` : ''}
+    <small>Approximate pin. Use the coordinates above to find the NPC.</small>
+  </details>` : '';
+  return `<div class="art-location">
+    <div class="art-location-head"><strong>${esc(w.npc)}</strong>
+      <button type="button" class="btn btn-outline" onclick="artCopyCoords(this)" data-zone="${esc(w.zone)}"
+        data-x="${w.x.toFixed(1)}" data-y="${w.y.toFixed(1)}" aria-label="Copy ${esc(w.npc)} coordinates">Copy coords</button>
     </div>
+    <div>${coords}</div>
+    ${w.hint ? `<p>${esc(w.hint)}</p>` : ''}
+    ${w.travel ? `<p>${esc(w.travel)}</p>` : ''}
+    ${map}
   </div>`;
 }
 
@@ -309,62 +321,49 @@ function artBestSourcesHTML(sources, limit) {
     .slice(0, limit || 3);
   if (!rows.length) return '<div style="font-size:11px; color:var(--text-muted);">Source details are not mapped yet.</div>';
   return rows.map(s => `<div style="font-size:11px; line-height:1.5;">
-    ${artSourceLabelHTML(s)}${s.runs != null ? ` <span style="color:var(--gold);">(${artRuns(s)} run${s.runs === 1 && !s.estimated ? '' : 's'})</span>` : ''}
+    ${artSourceLabelHTML(s)}${s.runs != null && s.activity !== 'Vendor' ? ` <span style="color:var(--gold);">(${artRuns(s)} ${s.unit || 'run'}${s.runs === 1 && !s.estimated ? '' : 's'})</span>` : ''}
     ${s.location ? `<span style="color:var(--text-muted);"> · ${artAreaChips(s.location)}</span>` : ''}
-    ${s.rate || s.note ? `<span style="color:var(--text-muted);"> · ${esc(s.rate || s.note)}</span>` : ''}
+    ${s.rate || s.note || s.cost ? `<span style="color:var(--text-muted);"> · ${esc(s.rate || s.note || s.cost)}</span>` : ''}
   </div>`).join('');
-}
-
-// Overlap tips: authored notes ("farm together") plus a cross-step scan that
-// finds another step sharing a named farm, so alts can double up runs.
-function artOverlapHTML(exp, st) {
-  const hints = [...(st.setup || []), ...(st.sources || []).map(s => s.note).filter(Boolean)]
-    .filter(t => /together|also|passive|double|overlap|while/i.test(t));
-  const norm = s => String(s || '').toLowerCase();
-  const chunks = t => norm(t).split(/[·,/|]| - /).map(x => x.trim()).filter(x => x.length >= 5);
-  const myChunks = (st.sources || []).flatMap(s => chunks(s.label));
-  const others = [];
-  for (const other of (exp.steps || [])) {
-    if (other === st) continue;
-    const shared = (other.sources || []).some(os => {
-      const oc = chunks(os.label);
-      return oc.some(c => myChunks.includes(c));
-    });
-    if (shared) others.push(other.kind === 'onetime' ? other.quest : `Step ${other.n} · ${other.quest}`);
-  }
-  if (!hints.length && !others.length) return '';
-  return `<div class="art-overlap">
-    <div class="art-overlap-title">Farm overlap</div>
-    ${hints.slice(0, 2).map(h => `<div class="art-overlap-line">🔁 ${esc(h)}</div>`).join('')}
-    ${others.slice(0, 3).map(o => `<div class="art-overlap-line">🔁 Shares a farm with ${esc(o)} — run them in one trip.</div>`).join('')}
-  </div>`;
 }
 
 // ── Step classification + per-class badges ───────────
 // A repeatable step is complete once every tracked class that still needs it
 // has finished it; one-time steps complete once globally.
-function artStepIsDone(exp, st) {
+function artStepIsDone(exp, st, tracked) {
   if (st.kind === 'onetime') return artIsStepDone(exp.key, '*', st.n);
-  return artJobsNeedingStep(exp, st.n).length === 0;
+  return tracked.every(job => artIsStepDone(exp.key, job, st.n));
 }
 
 // Reachable union across tracked classes — tells "locked" from "open" and
 // lets a mixed-progress roster show each class on the step it's actually on.
-function artTrackedReach(exp) {
-  const sel = _artSelFor(exp.key);
-  const jobs = (exp.jobs || []).filter(j => sel.jobs[j]);
+function artTrackedReach(exp, jobs) {
   const reach = new Set();
   for (const j of jobs) for (const n of artReachable(exp, j)) reach.add(n);
   return reach;
 }
 
 // Header need line for an open step.
+function artGuideJobs(exp, st) {
+  const focus = artFocusedJob(exp);
+  return artJobsNeedingStep(exp, st.n).filter(j => (!focus || j === focus) && artReachable(exp, j).has(st.n));
+}
+
+function artGuideStep(exp, st, jobs) {
+  const focus = artFocusedJob(exp);
+  if (st.firstWeapon && artGrindForStep(exp, st, jobs || (focus ? [focus] : undefined)).free)
+    return {...st, ...st.firstWeapon, setup:[]};
+  return st;
+}
+
 function artStepNeedLine(exp, st) {
-  const g = artGrindForStep(exp, st);
-  if (st.kind === 'onetime') return `Once ever · total need <strong style="color:var(--gold);">${g.need}</strong>`;
-  const best = g.best ? ` · best: ${artRuns(g.best)}× ${esc(g.best.label)}` : '';
-  const free = g.free ? ' · first free' : '';
-  return `Need <strong style="color:var(--gold);">${g.need}</strong> ${esc(st.item)} (have ${g.have}${free})${best}`;
+  const g = artGrindForStep(exp, st, artGuideJobs(exp, st));
+  if (st.kind === 'onetime') return g.need
+    ? `One-time per character · ${g.need} items left` : 'One-time per character · ready to turn in';
+  if (g.free) return 'First weapon is free · finish Fire in the Forge';
+  const jobs = g.needers.join(', ');
+  const item = st.subItems?.length ? 'memories across three types' : st.item;
+  return `${esc(jobs)} · ${g.need ? `Farm <strong>${g.need}</strong> ${esc(item)}` : 'Ready to turn in'}`;
 }
 
 // Reference note on a completed step: who's done, who still needs it.
@@ -381,74 +380,61 @@ function artStepReferenceNote(exp, st) {
 // The farm block: every piece needed, sources with run counts, and split-farm
 // breakdowns. Self-contained so a second character can start at any step.
 function artStepGrindHTML(exp, st) {
-  const g = artGrindForStep(exp, st);
-  const have = k => artMaterialCount(exp.key, k);
-  const row = (thumb, itemHTML, per, haveVal, needVal, sources, itemKey) => `
+  const g = artGrindForStep(exp, st, artGuideJobs(exp, st));
+  if (g.free) return '<p>Follow Fire in the Forge on the job receiving your first relic. The quest supplies its own powder.</p>';
+  const row = (thumb, itemHTML, per, haveVal, needVal, sources, itemKey, name) => `
     <div class="art-grindline">
       ${thumb}
       <div style="flex:1; min-width:0;">
         <div style="font-size:12px;">${per}× ${itemHTML} <span style="color:var(--text-muted);">(have ${haveVal}, need <strong style="color:var(--gold);">${needVal}</strong>)</span></div>
-        ${artBestSourcesHTML(sources, 3)}
+        ${needVal ? artBestSourcesHTML(sources, 3) : '<span class="art-have-enough">Enough on hand</span>'}
       </div>
       ${itemKey && artSyncedMaterial(exp.key, itemKey) == null ? `<span class="art-have">
-        <button class="art-havebtn" title="−1" onclick="artBumpHave('${exp.key}','${itemKey}',-1)">−</button>
-        <button class="art-havebtn is-plus" title="+1 farmed" onclick="artBumpHave('${exp.key}','${itemKey}',1)">+</button>
+        <button class="art-havebtn" aria-label="Remove one ${esc(name)}" onclick="artBumpHave('${exp.key}','${itemKey}',-1,this)">−</button>
+        <button class="art-havebtn is-plus" aria-label="Add one ${esc(name)}" onclick="artBumpHave('${exp.key}','${itemKey}',1,this)">+</button>
       </span>` : ''}
     </div>`;
-  if (st.kind === 'onetime') {
+  if (g.lines?.length) {
     return `<div class="art-grind">${(g.lines || []).map(l =>
-      row(artItemIcon(exp, l.key, 26), artItemNameButton(exp, st, l.name), l.perWeapon, l.have, l.need, l.sources, l.key)).join('')}</div>`;
+      row(artItemIcon(exp, l.key, 26), artItemNameButton(exp, st, l.name),
+        l.perWeapon * (g.billable ?? 1), l.have, l.need, l.sources, l.key, l.name)).join('')}</div>`;
   }
-  if (st.subItems && st.subItems.length) {
-    const rows = st.subItems.map(it => {
-      const h = have(it.key);
-      const need = Math.max(0, it.perWeapon - h);
-      const srcs = (st.sources || [])
-        .filter(s => String(s.label || '').toLowerCase().includes(String(it.key).toLowerCase()))
-        .map(s => ({ ...s, ...artSourceRuns(need, s) }));
-      return row(artItemIcon(exp, it.key, 26), artItemNameButton(exp, st, it.name), it.perWeapon, h, need, srcs, it.key);
-    }).join('');
-    return `<div class="art-grind"><div class="art-grindhead">${g.need} total left · ${st.perWeapon}/weapon (${esc(st.item)})</div>${rows}</div>`;
-  }
-  return `<div class="art-grind">${row(artItemIcon(exp, st.itemKey, 26), artItemButton(exp, st), st.perWeapon, g.have, g.need, g.sources, st.itemKey)}</div>`;
+  return `<div class="art-grind">${row(artItemIcon(exp, st.itemKey, 26), artItemButton(exp, st), g.gross, g.have, g.need, g.sources, st.itemKey, st.item)}</div>`;
 }
 
-// Single completion switch — quests aren't class-based in the guide (the
-// sheet shows which classes sit on each step). One tick clears it for all.
 function artStepRecordHTML(exp, st) {
-  const done = artStepIsDone(exp, st);
-  return `<div class="art-record">
-    <button class="art-mark art-mark-done${done ? ' is-done' : ''}" onclick="artToggleStepAll('${exp.key}','${st.n}')">
-      ${done ? '✓ Completed' : 'Mark as completed'}
-    </button>
-  </div>`;
+  const jobs = st.kind === 'onetime' ? ['*'] : artGuideJobs(exp, st);
+  return `<div class="art-record">${jobs.map(job =>
+    `<button type="button" class="art-mark art-mark-done" onclick="artCompleteGuideStep('${exp.key}','${st.n}','${job}')">
+      ${job === '*' ? 'Mark quest complete' : `Mark ${esc(job)} complete`}
+    </button>`).join('')}</div>`;
 }
 
 // Body of an open (or completed-reference) step: where to go on the left; the
 // hand-held quest walkthrough up top on the right, then the objectives below a
 // horizontal break.
 function artStepBodyHTML(exp, st, tracked, reference) {
-  const blurb = st.guide?.blurb ? `<div style="font-size:12px; color:var(--text-muted); line-height:1.6; margin:6px 0;">${artLinkifyNpcs(esc(st.guide.blurb))}</div>` : '';
+  const display = reference ? st : artGuideStep(exp, st);
+  const first = display !== st;
   const refNote = reference
     ? `<div style="margin-bottom:8px;"><span class="art-ref-tag">Repeat reference</span> <span style="font-size:11px; color:var(--text-muted);">${artStepReferenceNote(exp, st)}</span></div>`
     : '';
   const actions = `<div class="art-stepactions">
-    <button class="btn btn-outline" style="font-size:12px; padding:6px 14px;" onclick="openArtItemModal('${exp.key}','${st.n}')">Sources ⓘ</button>
+    ${first ? '' : `<button class="btn btn-outline" style="font-size:12px; padding:6px 14px;" onclick="openArtItemModal('${exp.key}','${st.n}')">Sources ⓘ</button>`}
     ${reference ? `<button class="btn btn-ghost" style="font-size:12px; padding:6px 14px;" onclick="artUndoStep('${exp.key}','${st.n}')">Undo ⟲</button>` : ''}
   </div>`;
   return `${refNote}<div class="art-stepgrid">
     <div>
       <div class="section-title">Where to go</div>
-      ${artWhereHTML(exp, st)}
-      ${blurb}
+      ${artWhereHTML(exp, display)}
     </div>
     <div>
-      ${artGuideDetails(exp, st)}
       <div class="art-stepbreak"></div>
-      <div class="section-title">Objectives · what to farm</div>
-      ${artStepGrindHTML(exp, st)}
-      ${artOverlapHTML(exp, st)}
-      ${artStepRecordHTML(exp, st)}
+      ${reference ? '' : `<div class="section-title">${first ? 'How to get your first weapon' : 'What to farm next'}</div>
+        ${artStepGrindHTML(exp, st)}
+        ${first ? '' : '<p class="art-stockpile-note">Have counts reflect what’s in your bags. Update them after a turn-in.</p>'}
+        ${artStepRecordHTML(exp, st)}`}
+      ${artGuideDetails(exp, display)}
       ${actions}
     </div>
   </div>`;
@@ -495,29 +481,107 @@ function artJobChipsHTML(exp) {
   const sel = _artSelFor(exp.key);
   return (exp.jobs || []).map(j => {
     const on = !!sel.jobs[j];
-    return `<button onclick="artHubToggleJob('${exp.key}','${j}')" class="art-jobchip${on ? ' is-on' : ''}"
+    return `<button type="button" aria-pressed="${on}" onclick="artHubToggleJob('${exp.key}','${j}')" class="art-jobchip${on ? ' is-on' : ''}"
       style="${on ? `border-color:${exp.accent}; background:${exp.accent}2e; color:var(--text); font-weight:700;` : ''}">${artJobIcon(j, 14)}${esc(j)}</button>`;
   }).join('');
 }
 
+function renderArtResume() {
+  const panel = document.getElementById('art-resume');
+  if (!panel) return;
+  const exp = ARTIFACTS.find(e => e.key === artGetActiveTab() && e.status === 'live');
+  panel.hidden = _artViewingShare || !exp;
+  if (panel.hidden) {
+    panel.open = false;
+    return;
+  }
+  const form = panel.querySelector('form');
+  const job = form.elements.namedItem('job');
+  const output = document.getElementById('art-resume-weapon');
+  const sel = _artSelFor(exp.key);
+  const eligible = exp.jobs.filter(j => sel.jobs[j]).map(j => {
+    const stage = artJobStage(exp, j);
+    const weapon = exp.weapons?.find(w => w.job === j)?.stages[stage - 1];
+    return {job:j, stage, weapon:typeof weapon === 'string' ? weapon : weapon?.name};
+  }).filter(record => record.stage >= 1);
+
+  const sameView = artResumeFormView === ART_SEL && form.dataset.exp === exp.key;
+  const previous = artFocusedJob(exp) || (sameView ? job.value : '');
+  if (!sameView) panel.open = false;
+  artResumeFormView = ART_SEL;
+  form.dataset.exp = exp.key;
+  form.hidden = !eligible.length;
+  document.getElementById('art-resume-empty').hidden = !!eligible.length;
+  job.replaceChildren(...eligible.map(record => new Option(record.job, record.job)));
+  if (eligible.some(record => record.job === previous)) job.value = previous;
+  function updateWeapon() {
+    const record = eligible.find(entry => entry.job === job.value);
+    const stage = record?.stage;
+    const source = record && artStepState(exp.key, record.job, stage) === 'plugin-owned' ? ' · Detected by Aetherlog' : '';
+    output.value = record ? `Step ${stage}${record.weapon ? ' · ' + record.weapon : ''}${source}` : '';
+  }
+  job.onchange = updateWeapon;
+  updateWeapon();
+
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!eligible.some(record => record.job === job.value) || !artSetResumeFocus(job.value)) return;
+    panel.open = false;
+    renderArtGuide();
+    artFocusNextAction();
+  };
+}
+
+function artSetResumeFocus(job) {
+  const exp = ARTIFACTS.find(e => e.key === artGetActiveTab() && e.status === 'live');
+  if (_artViewingShare || !exp?.jobs.includes(job) || !_artSelFor(exp.key).jobs[job]) return false;
+  artResumeFocus = {expKey:exp.key, job, view:ART_SEL};
+  artResumeQuery(job);
+  return true;
+}
+
+function artResumeQuery(job) {
+  const url = new URL(location.href);
+  if (job) url.searchParams.set('job', job);
+  else url.searchParams.delete('job');
+  if (url.href !== location.href) history.replaceState(null, '', url);
+}
+
+function artFocusedJob(exp) {
+  return !_artViewingShare && artResumeFocus?.view === ART_SEL && artResumeFocus.expKey === exp.key &&
+    _artSelFor(exp.key).jobs[artResumeFocus.job] ? artResumeFocus.job : '';
+}
+
+function artClearResumeFocus() {
+  artResumeFocus = null;
+  artResumeQuery('');
+  renderArtGuide();
+  artFocusNextAction();
+}
+
 // Frontier = the most advanced open step, so adding a fresh second class never
 // drags the guide back to step 1 while another class is further along.
-function artGuideState(exp) {
-  const reach = artTrackedReach(exp);
-  const vis = artVisibleSteps(exp);
-  const statusOf = st => artStepIsDone(exp, st) ? 'done' : (reach.has(st.n) ? 'open' : 'locked');
+function artGuideState(exp, tracked) {
+  const reach = artTrackedReach(exp, tracked);
+  const statusOf = st => {
+    if (artStepIsDone(exp, st, tracked)) return 'done';
+    const ready = st.kind === 'onetime' ? reach.has(st.n) : artGuideJobs(exp, st).length > 0;
+    return ready ? 'open' : 'locked';
+  };
+  const vis = exp.steps.filter(st => artShowAll(exp.key) || (reach.has(st.n) && statusOf(st) !== 'locked'));
   const open = vis.filter(st => statusOf(st) === 'open');
   const done = vis.filter(st => statusOf(st) === 'done');
   const locked = vis.filter(st => statusOf(st) === 'locked');
-  const frontier = open.length ? open[open.length - 1] : null;
-  return { vis, reach, statusOf, open, done, locked, frontier, otherOpen: open.filter(st => st !== frontier) };
+  const last = open.at(-1);
+  const frontier = last?.parallel ? open.find(st => st.parallel === last.parallel) : last;
+  return { vis, statusOf, done, locked, frontier, otherOpen: open.filter(st => st !== frontier) };
 }
 
 // Non-collapsible hero: the step you're actually on.
 function artStepHeroHTML(exp, st, tracked, prereqHTML) {
   const reward = st.reward ? ` <span style="color:var(--text-muted); font-weight:400;">→ ${esc(st.reward)}</span>` : '';
-  const title = st.kind === 'onetime' ? esc(st.quest) : `Step ${st.n} · ${esc(st.quest)}`;
-  return `<div class="art-stephero" id="art-step-${st.n}" data-step="${st.n}" data-status="open">
+  const title = st.kind === 'onetime' ? esc(st.quest) : `Step ${st.n} · ${esc(artGuideStep(exp, st).quest)}`;
+  return `<div class="art-stephero" id="art-step-${st.n}" data-step="${st.n}" data-status="open" tabindex="-1">
     <div class="art-stepcard-head">
       <span class="art-step-dot" style="background:${exp.accent}2e; border:1px solid ${exp.accent}; color:var(--gold);">${st.kind === 'onetime' ? '★' : st.n}</span>
       <span class="art-stepcard-main">
@@ -533,17 +597,29 @@ function artStepHeroHTML(exp, st, tracked, prereqHTML) {
 }
 
 // Shown when nothing is reachable yet: the unlock bubble + checklist together.
-function artUnlockHeroHTML(exp, lockedNext, prereqHTML) {
-  return `<div class="art-unlockhero">
-    <div class="art-start-kicker">🔒 Unlock — ${esc(exp.questline || exp.name)}</div>
-    <div class="font-cinzel" style="font-size:1.2rem; font-weight:700; margin:2px 0 4px;">Unlock the relic</div>
-    <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Clear the list below in-game — the first step opens as soon as it's done.</div>
+function artUnlockHeroHTML(exp, lockedNext, tracked, prereqHTML) {
+  const next = artGuideStep(exp, lockedNext, tracked);
+  const requirement = (lockedNext.requirements || []).find(r => !artReqSatisfied(exp, lockedNext, r) && r.where);
+  const where = requirement?.where || (next !== lockedNext ? lockedNext.unlockWhere : null) || next.where;
+  const grind = artGrindForStep(exp, lockedNext, tracked);
+  const lines = grind.lines.length ? grind.lines : [{name:lockedNext.item, need:grind.need}];
+  const materials = lines.filter(line => line.need > 0).map(line =>
+    `<li><strong>${line.need}×</strong> ${esc(line.name)}</li>`).join('');
+  return `<div class="art-unlockhero" tabindex="-1">
+    <div class="art-start-kicker">Prerequisites</div>
+    <h2 class="font-cinzel" style="font-size:1.2rem; margin:2px 0 4px;">Unlock ${esc(next.quest)}</h2>
     <div class="art-stepgrid">
       <div>
         <div class="section-title">Where to go</div>
-        ${artWhereHTML(exp, lockedNext)}
+        ${artWhereHTML(exp, {where})}
       </div>
-      <div>${prereqHTML || '<div style="font-size:12px; color:var(--green);">All checked ✓ — proceed in-game, then mark the step completed.</div>'}</div>
+      <div>
+        <div class="art-unlock-materials">
+          <div class="section-title">Materials still needed after unlocking</div>
+          ${materials ? `<ul>${materials}</ul>` : `<p>${grind.free && !grind.billable ? 'The quest supplies the Scalepowder.' : 'Enough on hand.'}</p>`}
+        </div>
+        ${prereqHTML || '<div style="font-size:12px; color:var(--green);">All checked ✓ — proceed in-game, then mark the step completed.</div>'}
+      </div>
     </div>
   </div>`;
 }
@@ -551,23 +627,23 @@ function artUnlockHeroHTML(exp, lockedNext, prereqHTML) {
 function renderArtGuide() {
   const wrap = document.getElementById('art-guide');
   if (!wrap) return;
+  const action = document.getElementById('art-next-action');
+  if (wrap.contains(action)) wrap.before(action);
+  action.replaceChildren();
+  action.hidden = true;
   const exp = ARTIFACTS.find(e => e.key === artGetActiveTab());
   if (!exp || exp.status !== 'live') { wrap.innerHTML = ''; return; }
-  setText('exp-title', exp.name);
-  setText('exp-sub', (exp.questline || '') + (exp.subtitle ? ' · ' + exp.subtitle : ''));
-  document.body.setAttribute('data-exp', exp.key);
-  document.body.style.setProperty('--exp', exp.accent || 'var(--gold)');
   const sel = _artSelFor(exp.key);
-  const tracked = (exp.jobs || []).filter(j => sel.jobs[j]);
+  const focus = artFocusedJob(exp);
+  const tracked = focus ? [focus] : (exp.jobs || []).filter(j => sel.jobs[j]);
 
   // ── The single starting bubble ──
   if (!tracked.length) {
     wrap.innerHTML = `<div class="card art-start" id="art-start">
       <div class="art-start-kicker">Start here</div>
-      <h2 class="font-cinzel" style="margin:2px 0 6px; color:var(--gold); font-size:1.3rem;">Forge your first ${esc(exp.name.replace(/s$/, ''))}</h2>
+      <h2 class="font-cinzel" style="margin:2px 0 6px; color:var(--gold); font-size:1.3rem;">Track a ${esc(exp.name.replace(/s$/, ''))}</h2>
       <p style="font-size:12px; color:var(--text-muted); line-height:1.7; margin-bottom:14px;">
-        Pick the class you want a relic for. The walkthrough then grows one step at a time —
-        unlock the relic, farm it, and it collapses into a reusable grind sheet for every repeat and alt.
+        Pick a job to see its next quest and farming routes. Story unlocks and one-time grinds are shared across this character’s weapons.
       </p>
       <div id="art-job-chips" class="art-jobchips">${artJobChipsHTML(exp)}</div>
     </div>`;
@@ -576,13 +652,23 @@ function renderArtGuide() {
 
   // ── Guide complete: the whole walkthrough folds away to the bottom of the
   // page (revealed by the sheet's "Review Completed Quests" button).
-  const allComplete = artAllComplete(exp);
+  const allComplete = tracked.every(job => artChainComplete(exp, job));
+  const showAll = focus ? '<button type="button" class="btn btn-outline" onclick="artClearResumeFocus()">Show all tracked jobs</button>' : '';
+  if (allComplete && focus) {
+    wrap.innerHTML = '<div id="art-next-desktop"></div>';
+    action.innerHTML = `<div id="art-resume-complete" class="card art-resume-complete" tabindex="-1">
+      <p><strong>${esc(focus)}’s Resistance weapon is complete.</strong></p>${showAll}
+    </div>`;
+    action.hidden = false;
+    placeArtNextAction();
+    return;
+  }
   if (allComplete) { wrap.innerHTML = ''; return; }
 
-  const { vis, reach, statusOf, done, locked, frontier, otherOpen } = artGuideState(exp);
+  const { vis, statusOf, done, locked, frontier, otherOpen } = artGuideState(exp, tracked);
   const prereqHTML = renderArtPrereq(exp, tracked);
   // Next gated step (first undone, unreachable) drives the unlock hero.
-  const lockedAny = (exp.steps || []).find(st => !artStepIsDone(exp, st) && !reach.has(st.n)) || null;
+  const lockedAny = (exp.steps || []).find(st => statusOf(st) === 'locked') || null;
 
   const rail = vis.map(st => {
     const s = statusOf(st);
@@ -593,14 +679,14 @@ function renderArtGuide() {
       title="${esc(st.quest)}" aria-label="Go to ${esc(st.quest)}">${glyph}</button>`;
   }).join('');
 
-  const doneCount = (exp.steps || []).filter(st => artStepIsDone(exp, st)).length;
+  const doneCount = (exp.steps || []).filter(st => artStepIsDone(exp, st, tracked)).length;
   const totalSteps = (exp.steps || []).length;
 
   // Hero: your current step, or the unlock bubble when the frontier is gated.
   const hero = frontier
     ? artStepHeroHTML(exp, frontier, tracked, prereqHTML)
     : lockedAny
-      ? artUnlockHeroHTML(exp, lockedAny, prereqHTML)
+      ? artUnlockHeroHTML(exp, lockedAny, tracked, prereqHTML)
       : `<div class="art-alldone">✅ Every tracked class has finished the chain. The grind sheet below is yours for every repeat and alt.</div>`;
 
   // Everything else is tucked into dropdowns so the card never piles up.
@@ -610,33 +696,37 @@ function renderArtGuide() {
       </details>`
     : '';
   const past = fold('art-past', 'Past steps — review or copy the repeat reference', done, 'done');
-  const inprog = fold('art-inprog', 'Also in progress', otherOpen, 'open');
+  const parallel = frontier?.parallel ? otherOpen.filter(st => st.parallel === frontier.parallel) : [];
+  const inprog = fold('art-inprog', 'Other weapon steps', otherOpen.filter(st => !parallel.includes(st)), 'open');
   const later = fold('art-later', 'Locked steps', locked, 'locked');
 
   wrap.innerHTML = `<div class="art-guidehead">
       <div>
         <div class="section-title bare" style="margin:0;">${esc(exp.name)} — walkthrough</div>
-        <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${esc(exp.questline || '')} · ${tracked.length} class${tracked.length === 1 ? '' : 'es'} tracked · ${doneCount}/${totalSteps} steps done</div>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${focus ? esc(focus) + ' walkthrough' : esc(exp.questline || '') + ' · ' + tracked.length + ' tracked'} · ${doneCount}/${totalSteps} steps done</div>
       </div>
-      <button class="btn btn-outline" style="font-size:11px; padding:4px 12px; flex-shrink:0;" onclick="artContinueFromUnlock('${exp.key}')">Continue ↓</button>
+      <div class="art-guide-actions"><button class="btn btn-outline" style="font-size:11px; padding:4px 12px;" onclick="artContinueFromUnlock()">Continue</button></div>
     </div>
     ${rail ? `<div class="art-rail">${rail}</div>` : ''}
-    <div class="card art-guidecard">${hero}${past}${inprog}${later}</div>`;
+    <div class="card art-guidecard"><div id="art-next-desktop"></div>
+      ${parallel.map(st => artStepCardHTML(exp, st, {status:'open',isNext:false,tracked})).join('')}${past}${inprog}${later}</div>`;
+  action.innerHTML = `${focus ? `<div class="art-action-header"><p class="art-action-job">${esc(focus)} · Next action</p>${showAll}</div>` : ''}
+    ${frontier?.parallel ? '<p class="art-parallel-note">One-time per character. Accept all three quests together and complete them in any order before A Done Deal.</p>' : ''}${hero}`;
+  action.hidden = false;
+  placeArtNextAction();
 }
 
-// A single class' chain is complete when every step is done for it (one-time
-// steps are global). The guide is done once the FURTHEST class finishes — so
-// adding a fresh class never re-opens the completed walkthrough.
+// Shared quests count toward each weapon, but only have to be completed once.
 function artChainComplete(exp, job) {
   return (exp.steps || []).every(st =>
     st.kind === 'onetime' ? artIsStepDone(exp.key, '*', st.n) : artIsStepDone(exp.key, job, st.n));
 }
 
-// Whether any tracked class has finished the whole chain.
+// Whether every tracked job has finished the whole chain.
 function artAllComplete(exp) {
   const sel = _artSelFor(exp.key);
   const tracked = (exp.jobs || []).filter(j => sel.jobs[j]);
-  return tracked.some(j => artChainComplete(exp, j));
+  return tracked.length > 0 && tracked.every(j => artChainComplete(exp, j));
 }
 
 // The shrunk guide that lives at the bottom once everything is done.
@@ -691,13 +781,20 @@ function renderArtGallery() {
 }
 
 // Have stepper that works from any page (hub card, plan table, inventory).
-function artBumpHave(expKey, itemKey, delta) {
+function artBumpHave(expKey, itemKey, delta, button) {
   if (artReadOnly() || artSyncedMaterial(expKey, itemKey) != null) return;
+  const stepId = button?.closest('[data-step]')?.id;
+  const label = button?.getAttribute('aria-label');
   const sel = _artSelFor(expKey);
   sel.have[itemKey] = Math.max(0, (parseInt(sel.have[itemKey] || '0', 10) || 0) + delta);
   artPersist(expKey);
   artScheduleSave(expKey);
   artRenderAll();
+  const step = stepId && document.getElementById(stepId);
+  if (step) {
+    artOpenAncestors(step);
+    [...step.querySelectorAll('.art-havebtn')].find(el => el.getAttribute('aria-label') === label)?.focus({preventScroll:true});
+  }
 
   artInvRefreshModal(expKey, '*');
 }
@@ -736,22 +833,6 @@ function renderArtShareBanner() {
   } else {
     banner.style.display = 'none';
   }
-}
-
-// ── Onboarding (first-run guidance) ───────────────────
-function renderArtOnboard() {
-  const el = document.getElementById('art-onboard');
-  if (!el) return;
-  const any = ARTIFACTS.filter(e => e.status === 'live').some(e => Object.keys(_artSelFor(e.key).jobs).length);
-  if (any) { el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="card" style="margin-bottom:14px; border-left:3px solid var(--gold);">
-    <div class="section-title">Start here</div>
-    <ol style="font-size:12px; color:var(--text-muted); line-height:2; margin:0; padding-left:20px;">
-      <li><button onclick="document.getElementById('art-expansions')?.scrollIntoView({behavior:'smooth',block:'center'})" title="Jump to the expansion picker"
-        style="background:none; border:none; padding:0; font:inherit; color:var(--gold); font-weight:600; cursor:pointer; text-decoration:underline dotted;">Pick an expansion above to open its walkthrough →</button></li>
-      <li>Clear the unlock list to open step 1 — then the guide leads you step by step</li>
-      <li>Link your character (above) to auto-mark steps via FFXIV Collect</li>
-    </ol></div>`;
 }
 
 // ── Confetti (weapon complete) ────────────────────────
@@ -825,58 +906,38 @@ function artGlobalStats() {
   return t;
 }
 
-function artCharImg(size, radius) {
-  const src = ART_CHAR.portrait || ART_CHAR.avatarUrl;
-  if (!src) return '';
-  const s = size || 40;
-  return `<img src="${esc(src)}" alt="" loading="lazy" style="width:${s}px; height:${s}px; object-fit:cover; object-position:top; border-radius:${radius || '8px'}; flex-shrink:0;" onerror="this.style.display='none'">`;
-}
-
-// Expansion banner: prefers a vendored banner.png screenshot (drop-in,
-// no code change), falls back to the checked-in bannerImg SVG, then glyph.
-// To add real art: save docs/data/artifacts/<artDir>/banner.png (~1200x220).
-function artBannerSrc(exp) {
-  if (exp.artDir) return `/data/artifacts/${exp.artDir}/banner.png`;
-  return exp.bannerImg ? `/${exp.bannerImg}` : null;
-}
-function artBannerFallback(exp) {
-  if (exp.artDir && exp.bannerImg) return `onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='/${exp.bannerImg}'}else{this.style.display='none'}"`;
-  return `onerror="this.style.display='none'"`;
-}
-// Per-expansion collection cards: banner art, character portrait, weapons
-// complete and stage progress. Click opens that expansion's guide page.
 function renderArtExpansions() {
   const wrap = document.getElementById('art-expansions');
-  if (!wrap) return;
-  wrap.innerHTML = ARTIFACTS.map(exp => {
-    const live = exp.status === 'live';
-    const src = artBannerSrc(exp);
-    const art = src
-      ? `<img src="${src}" alt="${esc(exp.name)}" style="width:100%; height:74px; object-fit:cover; border-radius:8px 8px 0 0; display:block;" ${artBannerFallback(exp)}>`
-      : `<div style="height:74px; display:flex; align-items:center; justify-content:center; font-size:38px; background:${exp.accent || 'var(--gold)'}24; border-radius:8px 8px 0 0;">${exp.glyph || '⚔️'}</div>`;
-    const foot = !live
-      ? `<span class="badge badge-start">Coming soon</span>`
-      : (() => {
-          const s = artExpStats(exp);
-          return `<div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">${s.weaponsDone}/${s.jobs} weapon${s.jobs === 1 ? '' : 's'} complete · ${s.pct}%</div>
-          <div class="progress-track thin"><div class="progress-fill" style="width:${s.pct}%; background:${exp.accent};"></div></div>`;
-        })();
-    const open = () => live ? `location.href='/artifacts/expansion.html?exp=${encodeURIComponent(exp.key)}'` : `showToast('Coming soon.')`;
-    return `<div onclick="${open()}"
-      style="border:1px solid ${live ? exp.accent : 'var(--border)'}; border-radius:8px; overflow:hidden; cursor:${live ? 'pointer' : 'default'}; opacity:${live ? 1 : 0.65}; background:var(--card);">
-      ${art}
-      <div style="padding:8px 10px;">
-        <div style="display:flex; gap:8px; align-items:center; margin-bottom:4px;">
-          ${live ? artCharImg(30, '50%') : ''}
-          <div style="flex:1; min-width:0;">
-            <div style="font-size:12px; font-weight:700; color:var(--gold);">${esc(exp.name)}</div>
-            <div style="font-size:10px; color:var(--text-muted);">${live ? esc(exp.questline || '') : 'Coming soon'}</div>
-          </div>
+  if (!wrap || !ARTIFACTS.length) return;
+  const featured = ARTIFACTS.find(exp => exp.status === 'live');
+  if (!wrap.hasChildNodes()) {
+    wrap.innerHTML = `${featured ? `
+      <a class="art-directory-feature" href="${artExpansionURL(featured)}" aria-label="${esc(featured.name)} guide"
+        ${featured.bannerImg ? `style="--card-scene:url('/${esc(featured.bannerImg)}')"` : ''}>
+        <div class="art-feature-content">
+          <span class="tracker-eyebrow">${esc(featured.expansion || featured.subtitle)}</span>
+          <h2>${esc(featured.name)}</h2>
+          ${featured.expansion ? `<p>${esc(featured.subtitle)}</p>` : ''}
+          <p id="art-feature-progress" hidden></p>
+          <span class="art-feature-action">Open guide <span aria-hidden="true">→</span></span>
         </div>
-        ${foot}
-      </div>
-    </div>`;
-  }).join('');
+      </a>` : ''}
+      <h2 class="art-directory-heading">${featured ? 'Other expansions' : 'Expansions'}</h2>
+      <div class="art-directory-grid">
+        ${ARTIFACTS.filter(exp => exp !== featured).map(exp => `
+          <a class="art-expansion-card" href="${artExpansionURL(exp)}">
+            <span class="art-directory-expansion">${esc(exp.expansion || exp.subtitle || exp.name)}</span>
+            <h3>${esc(exp.name)}</h3>
+            <span class="art-directory-status">${exp.status === 'live' ? 'Open guide' : 'Coming soon'} <span aria-hidden="true">→</span></span>
+          </a>`).join('')}
+      </div>`;
+  }
+  if (featured) {
+    const { jobs, weaponsDone } = artExpStats(featured);
+    const progress = document.getElementById('art-feature-progress');
+    progress.hidden = !jobs;
+    progress.textContent = jobs ? `${weaponsDone} of ${jobs} tracked weapons complete` : '';
+  }
 }
 
 // All-expansion collection card: character portrait backdrop + global totals.
@@ -903,44 +964,66 @@ function renderArtAllCard() {
   </div>`;
 }
 
+function renderArtHero() {
+  const hero = document.getElementById('art-tracker-hero');
+  if (!hero) return;
+  const exp = ARTIFACTS.find(e => e.key === artGetActiveTab());
+  hero.hidden = exp?.status !== 'live';
+  if (hero.hidden) return;
+  if (exp.bannerImg) hero.style.setProperty('--card-scene', `url(/${exp.bannerImg})`);
+  else hero.style.removeProperty('--card-scene');
+  setText('art-hero-questline', exp.questline || exp.name);
+  setText('art-hero-player', ART_CHAR.name || 'Your relic progress');
+  setText('art-hero-world', ART_CHAR.world || '');
+  updateArtHeroPortrait ??= trackerPortrait(document.getElementById('art-hero-portrait'));
+  updateArtHeroPortrait(_artViewingShare ? null : _cloudUser, ART_CHAR.lodestoneId,
+    ART_CHAR.name, ART_CHAR.portrait, ART_CHAR.avatarUrl);
+
+  const { jobs, total, finished, weaponsDone } = artExpStats(exp);
+  for (const [key, value, max] of [['weapons',weaponsDone,jobs], ['stages',finished,total]]) {
+    const meter = document.getElementById('art-hero-' + key);
+    meter.max = max || 1;
+    meter.value = value;
+    setText('art-hero-' + key + '-count', max ? `${value} / ${max}` : '—');
+  }
+}
+
 function renderArtTabContent() {
   const wrap = document.getElementById('art-tab-content');
   if (!wrap) return;
   const exp = ARTIFACTS.find(e => e.key === artGetActiveTab());
   if (!exp) { wrap.innerHTML = ''; return; }
+  setText('exp-title', exp.name);
+  document.title = exp.name + ' · Aetherlog';
+  document.body.dataset.exp = exp.key;
+  document.body.style.setProperty('--exp', exp.accent || 'var(--gold)');
+  document.getElementById('art-guide-character').hidden = exp.status !== 'live';
   if (exp.status !== 'live') {
-    wrap.innerHTML = `<div class="card" style="margin-bottom:18px; text-align:center; color:var(--text-muted);">Coming soon.</div>`;
+    wrap.innerHTML = `<section class="card art-guide-preview">
+      <p class="art-directory-expansion">${esc(exp.expansion || exp.subtitle || exp.name)}</p>
+      <h2>${esc(exp.questline || exp.name)}</h2>
+      <p>Guide coming soon.</p>
+    </section>`;
     return;
   }
   const sel = _artSelFor(exp.key);
   const tracked = (exp.jobs || []).filter(j => sel.jobs[j]);
-  const bsrc = artBannerSrc(exp);
-  const hero = bsrc
-    ? `<img src="${bsrc}" alt="${esc(exp.name)}" style="width:100%; max-height:130px; object-fit:cover; border-radius:8px; margin-bottom:12px; display:block;" ${artBannerFallback(exp)}>`
-    : '';
   const s = artExpStats(exp);
   const hidden = (exp.steps || []).length - artVisibleSteps(exp).length;
-  wrap.innerHTML = `
-  <div class="card" style="margin-bottom:14px; border-top:3px solid ${exp.accent};">
-    ${hero}
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-      <div><span class="font-cinzel" style="color:var(--gold); font-weight:600;">${esc(exp.name)}</span>
-      <span style="color:var(--text-muted); font-size:12px; margin-left:8px;">${esc(exp.questline || '')}</span></div>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-      <button onclick="artRevealGrind('${exp.key}')" title="Scroll to the full grind reference sheet"
-        style="font-size:12px; color:var(--gold); background:none; border:none; cursor:pointer; font-family:inherit; padding:0;">Grind sheet ↓</button>
-      <button onclick="artGenerateExpansionCard()" title="Create a shareable relic progress card for this expansion"
-        style="font-size:11px; padding:4px 12px; border-radius:14px; cursor:pointer; font-family:inherit; border:1px solid ${exp.accent}; background:${exp.accent}18; color:var(--gold);">🎴 Create Expansion Card</button>
+  wrap.innerHTML = `<section class="card art-class-panel" aria-labelledby="art-class-title">
+    <div class="card-header-row">
+      <h2 class="section-title bare" id="art-class-title">Track weapons</h2>
+      <div class="art-class-actions">
+        ${tracked.length ? `<button type="button" class="btn btn-outline" onclick="artRevealGrind('${exp.key}')">Grind sheet</button>` : ''}
+        <button type="button" class="btn btn-outline" onclick="artGenerateExpansionCard()">Create Expansion Card</button>
       </div>
     </div>
-    <div id="art-job-chips-tab" class="art-jobchips" style="margin-bottom:12px;">${artJobChipsHTML(exp)}</div>
-    ${tracked.length
-      ? `<details class="art-overview">
-          <summary>Class progress overview · ${s.weaponsDone}/${s.jobs} complete · ${s.pct}%${hidden ? ` · 🔒 ${hidden} locked` : ''}</summary>
-          <div style="margin-top:10px;">${renderArtMatrix(exp, tracked)}</div>
-        </details>`
-      : `<div style="font-size:12px; color:var(--text-muted);">Select classes above to start tracking — the walkthrough and full grind sheet follow.</div>`}
-  </div>`;
+    <div id="art-job-chips-tab" class="art-jobchips">${artJobChipsHTML(exp)}</div>
+    ${tracked.length ? `<details class="art-overview">
+      <summary>Class progress overview · ${s.weaponsDone}/${s.jobs} complete · ${s.pct}%${hidden ? ` · ${hidden} locked` : ''}</summary>
+      <div style="margin-top:10px;">${renderArtMatrix(exp, tracked)}</div>
+    </details>` : ''}
+  </section>`;
 }
 
 // Job icon with text fallback: <img> hides itself on error, text always renders.
@@ -1263,7 +1346,7 @@ function renderArtPrereq(exp, tracked) {
         if (open && !done) {
           for (const r of (st.requirements || [])) {
             const k = artReqKey(r);
-            if (!artReqDone(exp.key, r) && !seen.has(k)) seen.set(k, { r, st });
+            if (!artReqSatisfied(exp, st, r) && !seen.has(k)) seen.set(k, { r, st });
           }
         }
       }
@@ -1296,13 +1379,14 @@ function artCheckCell(exp, job, st, locked) {
   const state = artStepState(exp.key, job, st.n);
   const total = (exp.steps || []).filter(s => s.kind !== 'onetime').length || 1;
   const fill = Math.round(150 + 105 * (st.n / total)).toString(16).padStart(2, '0');
-  const tag = state === 'plugin-owned' ? ' (Detected by Aetherlog)' : state === 'collect-owned' ? ' (Collect-owned)' : '';
+  const tag = state === 'collect-owned' ? ' (Collect-owned)' :
+    state === 'plugin-owned' ? ' (Detected by Aetherlog)' : '';
   const lockTag = locked ? ' 🔒 locked — finish earlier steps and prerequisites first (still clickable)' : '';
   const box = done
     ? `background:${exp.accent}${fill}; border:1px solid ${exp.accent}; color:#fff; ` +
       `text-shadow:0 1px 2px rgba(0,0,0,0.55); ` +
       `box-shadow:inset 0 2px 3px rgba(255,255,255,0.4), inset 0 -2px 3px rgba(0,0,0,0.35), 0 0 8px rgba(255,255,255,0.9), 0 0 10px ${exp.accent}66;` +
-      (['collect-owned', 'plugin-owned'].includes(state) ? ` outline:2px solid ${exp.accent}; outline-offset:1px;` : '')
+      (tag ? ` outline:2px solid ${exp.accent}; outline-offset:1px;` : '')
     : `background:transparent; border:1px solid var(--border); color:transparent; box-shadow:none;` +
       (locked ? ' opacity:0.45;' : '');
   return `<td style="padding:4px 6px; text-align:center;">
@@ -1390,8 +1474,8 @@ function renderArtOnetime(exp) {
           ${artItemIcon(exp, l.key, 26)}
           <span style="flex:1; min-width:0;">${l.perWeapon}× ${esc(l.name)} <span style="color:var(--text-muted);">(have ${l.have}, need <strong style="color:var(--gold);">${l.need}</strong>${l.best ? ` · best ${artRuns(l.best)}× ${esc(l.best.label)}` : ''})</span></span>
           <span style="display:inline-flex; align-items:center; gap:3px; flex-shrink:0;">
-            <button ${artSyncedMaterial(exp.key, l.key) == null ? '' : 'disabled'} onclick="artInvAdjust('${exp.key}','*','${l.key}',-1)" title="−1" style="width:22px; height:22px; border-radius:6px; border:1px solid var(--border); background:transparent; color:var(--text); cursor:pointer;">−</button>
-            <button ${artSyncedMaterial(exp.key, l.key) == null ? '' : 'disabled'} onclick="artInvAdjust('${exp.key}','*','${l.key}',1)" title="+1" style="width:22px; height:22px; border-radius:6px; border:1px solid var(--border-gold); background:var(--gold-dim); color:var(--gold); cursor:pointer;">+</button>
+            <button ${artSyncedMaterial(exp.key, l.key) != null ? 'disabled' : ''} onclick="artInvAdjust('${exp.key}','*','${l.key}',-1)" title="−1" style="width:22px; height:22px; border-radius:6px; border:1px solid var(--border); background:transparent; color:var(--text); cursor:pointer;">−</button>
+            <button ${artSyncedMaterial(exp.key, l.key) != null ? 'disabled' : ''} onclick="artInvAdjust('${exp.key}','*','${l.key}',1)" title="+1" style="width:22px; height:22px; border-radius:6px; border:1px solid var(--border-gold); background:var(--gold-dim); color:var(--gold); cursor:pointer;">+</button>
           </span>
         </div>`).join('')
         + (!visLines.length && !done ? `<div style="font-size:11px; color:var(--green); padding:5px 0;">All farmed ✓ — mark the step done.</div>` : '');
@@ -1450,6 +1534,7 @@ function artInvRefreshModal(expKey, job) {
 
 function artInvRow(exp, job, thumb, stepLabel, itemHTML, itemKey, perWeapon, perLabel) {
   const have = artMaterialCount(exp.key, itemKey);
+  const synced = artSyncedMaterial(exp.key, itemKey) != null;
   return `<div style="display:flex; gap:10px; align-items:center; padding:8px 10px; border:1px solid var(--border); border-radius:8px;">
       ${thumb}
       <div style="flex:1; min-width:0;">
@@ -1457,12 +1542,12 @@ function artInvRow(exp, job, thumb, stepLabel, itemHTML, itemKey, perWeapon, per
         <div>${itemHTML}</div>
       </div>
       <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-        <button ${artSyncedMaterial(exp.key, itemKey) == null ? '' : 'disabled'} onclick="artInvAdjust('${exp.key}','${job}','${itemKey}',-1)" title="−1"
+        <button ${synced ? 'disabled' : ''} onclick="artInvAdjust('${exp.key}','${job}','${itemKey}',-1)" title="−1"
           style="width:24px; height:24px; border-radius:6px; border:1px solid var(--border); background:transparent; color:var(--text); cursor:pointer; font-size:14px; line-height:1;">−</button>
-        <input type="number" min="0" value="${have}" ${artSyncedMaterial(exp.key, itemKey) == null ? '' : 'disabled title="Synced from Aetherlog"'}
+        <input type="number" min="0" value="${have}" ${synced ? 'disabled title="Synced from Aetherlog"' : 'title="Have"'}
           onchange="artInvSet('${exp.key}','${job}','${itemKey}',this.value)"
           style="width:56px; padding:4px 6px; text-align:center;">
-        <button ${artSyncedMaterial(exp.key, itemKey) == null ? '' : 'disabled'} onclick="artInvAdjust('${exp.key}','${job}','${itemKey}',1)" title="+1"
+        <button ${synced ? 'disabled' : ''} onclick="artInvAdjust('${exp.key}','${job}','${itemKey}',1)" title="+1"
           style="width:24px; height:24px; border-radius:6px; border:1px solid var(--border-gold); background:var(--gold-dim); color:var(--gold); cursor:pointer; font-size:14px; line-height:1;">+</button>
       </div>
     </div>`;
@@ -1536,7 +1621,7 @@ function artHubUntrackJob(expKey, job, ev) {
 function renderArtOverview() {
   const t = document.getElementById('art-stat-tracked');
   if (!t) return;
-  let tracked = 0, done = 0, stepsLeft = 0, runsLeft = 0;
+  let tracked = 0, done = 0, stepsLeft = 0, poetics = 0;
   const bars = [];
   for (const exp of ARTIFACTS.filter(e => e.status === 'live')) {
     const sel = _artSelFor(exp.key);
@@ -1549,9 +1634,9 @@ function renderArtOverview() {
     }
     const remaining = artRemainingSteps(exp);
     stepsLeft += remaining.length;
-    for (const st of remaining) {
-      const g = artGrindForStep(exp, st);
-      if (g.best) runsLeft += g.best.runs;
+    for (const st of exp.steps) {
+      const price = st.sources?.find(source => source.poeticsPerItem)?.poeticsPerItem;
+      if (price) poetics += artGrindForStep(exp, st).need * price;
     }
     const total = jobs.length * (exp.steps || []).filter(s => s.kind !== 'onetime').length;
     const finished = jobs.reduce((n, j) => n + (exp.steps || []).filter(s => s.kind !== 'onetime' && artIsStepDone(exp.key, j, s.n)).length, 0);
@@ -1566,7 +1651,7 @@ function renderArtOverview() {
   document.getElementById('art-stat-tracked').textContent = tracked;
   document.getElementById('art-stat-done').textContent = done;
   document.getElementById('art-stat-steps').textContent = stepsLeft || '—';
-  document.getElementById('art-stat-runs').textContent = runsLeft || '—';
+  document.getElementById('art-stat-poetics').textContent = tracked ? poetics.toLocaleString() : '—';
   document.getElementById('art-expansion-bars').innerHTML = bars.join('');
   renderArtHistLine();
 }
@@ -1613,22 +1698,25 @@ function renderArtTrackedClasses() {
     const sel = _artSelFor(exp.key);
     const jobs = (exp.jobs || []).filter(j => sel.jobs[j]);
     if (!jobs.length) continue;
-    rows.push(`<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12px;">
-      <span style="width:10px; height:10px; border-radius:50%; background:${exp.accent}; flex-shrink:0;"></span>
-      <span style="min-width:150px; color:var(--text-muted);">${esc(exp.name)}</span>
-      <span style="display:flex; gap:5px; flex-wrap:wrap;">${jobs.map(j => {
+    rows.push(`<h3>${esc(exp.name)}</h3><ul class="art-tracked-jobs">${jobs.map(j => {
         const stage = artJobStage(exp, j);
-        const total = (exp.steps || []).filter(s => s.kind !== 'onetime').length;
-        return `<span style="display:inline-flex; align-items:center; gap:5px; font-size:11px; padding:2px 9px; border-radius:12px; border:1px solid ${exp.accent}; background:${exp.accent}2e;">
-          <button onclick="openArtInventoryModal('${exp.key}','${j}')" title="${j} inventory"
-            style="background:none; border:none; color:var(--text); font-size:11px; font-weight:700; cursor:pointer; padding:0;">${artJobIcon(j, 13)}${j}</button>
-          <span style="color:var(--text-muted);">st.${stage}/${total}</span>
-          <button onclick="artHubUntrackJob('${exp.key}','${j}',event)" title="Stop tracking"
-          style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:10px; padding:0;">✕</button></span>`;
-      }).join('')}</span>
-    </div>`);
+        const step = exp.steps.find(st => !artStepDone(exp, j, st));
+        const next = step ? `${artStepReqsOk(exp, step) ? '' : 'Unlock '}${artGuideStep(exp, step, [j]).quest}` : 'Weapon complete';
+        const action = !step ? 'Review' : stage ? 'Resume' : 'Start';
+        return `<li class="art-tracked-job">
+          <div class="art-tracked-job-info">
+            <button type="button" class="btn btn-ghost" onclick="openArtInventoryModal('${exp.key}','${j}')" title="${j} inventory"
+              aria-label="${j} inventory">${artJobIcon(j, 18)}${esc(j)}</button>
+            <span>${esc(next)}</span>
+          </div>
+          <a class="btn btn-outline" href="${artExpansionURL(exp)}&amp;job=${encodeURIComponent(j)}">${action} ${esc(j)}</a>
+          <button type="button" class="btn btn-ghost" onclick="artHubUntrackJob('${exp.key}','${j}',event)"
+             title="Stop tracking ${esc(j)}" aria-label="Stop tracking ${esc(j)}">✕</button>
+        </li>`;
+      }).join('')}</ul>`);
   }
-  wrap.innerHTML = rows.length ? rows.join('') : '<div style="font-size:12px; color:var(--text-muted);">Nothing tracked yet — pick an expansion above to start its guide.</div>';
+  document.getElementById('art-tracked-weapons').hidden = rows.length === 0;
+  wrap.innerHTML = rows.join('');
 }
 
 // ── Remaining steps (selected weapons only) ───────────
@@ -1681,19 +1769,22 @@ function artGuideDetails(exp, st) {
   const gd = st.guide || {};
   const giver = gd.giver || st.questGiver || exp.npc || 'the quest giver';
   const turnIn = gd.turnIn || giver;
-  const g = artGrindForStep(exp, st);
-  const best = g.best ? esc(g.best.label) : null;
   const patch = gd.patch ? ` <span class="art-qw-patch">Patch ${esc(gd.patch)}</span>` : '';
+  let next = gd.next;
+  const onceDone = n => artIsStepDone(exp.key, '*', n);
+  if (next === 'The Resistance Remembers' && onceDone('ot1')) next = 'A New Path of Resistance';
+  if (next === 'Spare Parts / Tell Me a Story / A Fond Memory' && ['ot2a','ot2b','ot2c'].every(onceDone)) {
+    next = artStepReqsOk(exp, artFindStep(exp.key, 6)) ? 'Irresistible' : 'A Done Deal';
+  }
 
   const steps = [];
-  steps.push(`Speak with <strong>${artLinkifyNpcs(esc(giver))}</strong> and accept <strong>“${esc(st.quest)}”</strong>${patch}.`);
-  if (st.kind === 'onetime') {
-    steps.push(`Farm <strong>${esc(st.item || 'the required items')}</strong>${best ? ` — fastest from <strong>${best}</strong>` : ''}, then hand it over.`);
-  } else {
-    steps.push(`Farm <strong>${st.perWeapon}× ${esc(st.item)}</strong>${best ? ` — fastest from <strong>${best}</strong>` : ''}. Use the +/− steppers to track it.`);
-  }
-  steps.push(`Turn in to <strong>${artLinkifyNpcs(esc(turnIn))}</strong> to receive <strong>${esc(st.reward || 'your upgraded relic')}</strong>.`);
-  if (gd.next) steps.push(`Then pick up <strong>${esc(gd.next)}</strong>.`);
+  steps.push(`Speak with <strong>${esc(giver)}</strong> and accept <strong>“${esc(st.quest)}”</strong>${patch}.`);
+  if (st.quest === st.firstWeapon?.quest) steps.push('Follow the quest to obtain the supplied powder from Rowena in Kugane.');
+  else if (st.kind === 'onetime') steps.push(`With the quest active, collect <strong>${esc(st.item)}</strong>.`);
+  else if (st.n === 1) steps.push('Buy four Thavnairian Scalepowders for 1,000 Poetics.');
+  else steps.push('Keep the quest active while farming. For turn-in, switch to the job that accepted it and unequip the relic.');
+  steps.push(`Turn in to <strong>${esc(turnIn)}</strong>.`);
+  if (next) steps.push(`Next: <strong>${esc(next)}</strong>.`);
 
   const notes = (gd.notes || []).map(n => `<div class="art-qw-note">⚠ ${esc(n)}</div>`).join('');
   const reqs = (st.requirements || []).map(r => `<div>✅ ${artReqHTML(r)}</div>`).join('');
@@ -1702,7 +1793,7 @@ function artGuideDetails(exp, st) {
 
   return `<details class="art-details art-questwalk" open>
     <summary>Quest walkthrough</summary>
-    ${banner}
+    ${gd.blurb ? `<p>${esc(gd.blurb)}</p>` : ''}
     <ol class="art-queststeps">${steps.map(s => `<li>${s}</li>`).join('')}</ol>
     ${reqs || setup ? `<div class="art-qw-cols">
       ${reqs ? `<div><div class="art-qw-sec">Requirements</div>${reqs}</div>` : ''}
@@ -1710,6 +1801,7 @@ function artGuideDetails(exp, st) {
     </div>` : ''}
     ${notes}
     <div class="art-qw-wiki">Reference: <a href="${esc(artQuestWikiURL(st))}" target="_blank" rel="noopener">${esc(st.quest)} on the wiki ↗</a></div>
+    ${banner}
   </details>`;
 }
 
@@ -1791,13 +1883,12 @@ function renderExpPlanHTML(exp) {
   const vis = new Set(artVisibleSteps(exp).map(s => s.n));
   const showDone = artShowCompleted(exp.key);
   if (!jobs.length) return '<div style="font-size:12px; color:var(--text-muted);">Select jobs above to compute the grind plan.</div>';
-  const haveOf = k => artMaterialCount(exp.key, k);
   return `${artGateButtons(exp)}<div style="overflow-x:auto;"><table style="width:100%; font-size:12px; border-collapse:collapse;">
     <thead><tr style="color:var(--text-muted); text-align:left;">
       <th style="padding:6px 8px;">Step</th><th style="padding:6px 8px;">Item</th>
       <th style="padding:6px 8px;">Classes</th>
       <th style="padding:6px 8px;">Have</th><th style="padding:6px 8px;">Need</th>
-      <th style="padding:6px 8px;">Best farm (runs)</th>
+      <th style="padding:6px 8px;">Fewest clears</th>
     </tr></thead><tbody>
     ${(exp.steps || []).filter(s => vis.has(s.n)).map(st => {
       const g = artGrindForStep(exp, st);
@@ -1808,30 +1899,25 @@ function renderExpPlanHTML(exp) {
         <td style="padding:6px 8px;"><span class="badge badge-start">One-time</span> ${esc(st.quest)}<div style="font-size:10px; color:var(--text-muted);">→ ${esc(st.reward || '')}</div></td>
         <td style="padding:6px 8px;">${artItemIcon(exp, l.key, 22)} ${esc(l.name)} <span style="color:var(--text-muted);">(${l.perWeapon} once ever)</span></td>
         <td style="padding:6px 8px;">${artStepClassesCell(exp, st)}</td>
-        <td style="padding:6px 8px;"><input type="number" min="0" ${artSyncedMaterial(exp.key, l.key) == null ? '' : 'disabled title="Synced from Aetherlog"'} value="${l.have}" style="width:70px; padding:4px 6px;" onchange="artExpSetHave('${exp.key}','${l.key}',this.value)"></td>
+        <td style="padding:6px 8px;"><input type="number" min="0" ${artSyncedMaterial(exp.key, l.key) != null ? 'disabled title="Synced from Aetherlog"' : ''} value="${l.have}" style="width:70px; padding:4px 6px;" onchange="artExpSetHave('${exp.key}','${l.key}',this.value)"></td>
         <td style="padding:6px 8px; font-weight:700; color:${l.need ? 'var(--gold)' : 'var(--green)'};">${l.need}</td>
         <td style="padding:6px 8px;">${l.best ? `${artRuns(l.best)}× ${esc(l.best.label)}` : '—'}</td>
       </tr>`).join('');
       }
       if (!showDone && g.need === 0 && (g.needers.length === 0 || g.have > 0)) return '';
-      const billable = g.billable != null ? g.billable : g.needers.length;
       const subs = st.subItems || [];
       // Split-farm steps: one row per memory type, each with its own Have.
       if (subs.length) {
-        return subs.map((it, ix) => {
-          const h = haveOf(it.key);
-          const need = Math.max(0, it.perWeapon * billable - h);
-          const srcs = (st.sources || [])
-            .filter(s => String(s.label || '').toLowerCase().includes(String(it.key).toLowerCase()))
-            .map(s => ({ ...s, ...artSourceRuns(need, s) }));
-          const best = srcs.filter(s => s.runs != null).sort((a, b) => a.runs - b.runs)[0] || null;
+        return g.lines.map((it, ix) => {
+          const {have:h, need, best} = it;
           return `<tr style="border-top:1px solid var(--border);">
             <td style="padding:6px 8px; white-space:nowrap;">${ix === 0 ? `${st.n} · ${esc(st.quest)}<div style="font-size:10px; color:var(--text-muted);">→ ${esc(st.reward || '')}</div>` : ''}</td>
             <td style="padding:6px 8px;">${artItemIcon(exp, it.key, 22)} ${esc(it.name)} <span style="color:var(--text-muted);">(${it.perWeapon}/weapon)</span></td>
             <td style="padding:6px 8px;">${ix === 0 ? artStepClassesCell(exp, st) : ''}</td>
-            <td style="padding:6px 8px;"><input type="number" min="0" ${artSyncedMaterial(exp.key, it.key) == null ? '' : 'disabled title="Synced from Aetherlog"'} value="${h}" style="width:70px; padding:4px 6px;" onchange="artExpSetHave('${exp.key}','${it.key}',this.value)"></td>
+            <td style="padding:6px 8px;"><input type="number" min="0" ${artSyncedMaterial(exp.key, it.key) != null ? 'disabled title="Synced from Aetherlog"' : ''} value="${h}" style="width:70px; padding:4px 6px;" onchange="artExpSetHave('${exp.key}','${it.key}',this.value)"></td>
             <td style="padding:6px 8px; font-weight:700; color:${need ? 'var(--gold)' : 'var(--green)'};">${need}</td>
-            <td style="padding:6px 8px;">${best ? `${artRuns(best)}× ${esc(best.label)}` : '—'}</td>
+            <td style="padding:6px 8px;">${need && best ? `${artRuns(best)}× ${esc(best.label)}
+              <div style="color:var(--text-muted);">${esc(best.location || '')}</div>` : '—'}</td>
           </tr>`;
         }).join('');
       }
@@ -1839,9 +1925,10 @@ function renderExpPlanHTML(exp) {
         <td style="padding:6px 8px; white-space:nowrap;">${st.n} · ${esc(st.quest)}<div style="font-size:10px; color:var(--text-muted);">→ ${esc(st.reward || '')}</div></td>
         <td style="padding:6px 8px;">${artItemIcon(exp, st.itemKey, 22)} ${artItemButton(exp, st)} <span style="color:var(--text-muted);">(${st.perWeapon}/weapon${g.free ? ' · first free' : ''})</span></td>
         <td style="padding:6px 8px;">${artStepClassesCell(exp, st)}</td>
-        <td style="padding:6px 8px;"><input type="number" min="0" ${artSyncedMaterial(exp.key, st.itemKey) == null ? '' : 'disabled title="Synced from Aetherlog"'} value="${g.have}" style="width:70px; padding:4px 6px;" onchange="artExpSetHave('${exp.key}','${st.itemKey}',this.value)"></td>
+        <td style="padding:6px 8px;"><input type="number" min="0" ${artSyncedMaterial(exp.key, st.itemKey) != null ? 'disabled title="Synced from Aetherlog"' : ''} value="${g.have}" style="width:70px; padding:4px 6px;" onchange="artExpSetHave('${exp.key}','${st.itemKey}',this.value)"></td>
         <td style="padding:6px 8px; font-weight:700; color:${g.need ? 'var(--gold)' : 'var(--green)'};">${g.need}</td>
-        <td style="padding:6px 8px;">${g.best ? `${artRuns(g.best)}× ${esc(g.best.label)}` : '—'}</td>
+        <td style="padding:6px 8px;">${g.need && g.best?.poeticsPerItem ? `${(g.need * g.best.poeticsPerItem).toLocaleString()} Poetics` :
+          g.need && g.best ? `${artRuns(g.best)}× ${esc(g.best.label)}` : '—'}</td>
       </tr>`;
     }).join('')}</tbody></table></div>
     <div style="font-size:11px; color:var(--text-muted); margin-top:8px;">Click an item name for vendor / cost / location / drop-rate details.</div>

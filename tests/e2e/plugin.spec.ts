@@ -369,3 +369,62 @@ test('Resistance snapshots refresh for the linked character without changing man
   });
   expect(writes).toEqual([]);
 });
+
+test('Resistance sync advances Resume for tracked jobs on the linked character', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  let resistance: Record<string,number> | null = {AST:5,PLD:3};
+  const writes: string[] = [];
+  await page.route('**/api/**',route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (req.method() !== 'GET') writes.push(req.method());
+    if (url.pathname === '/api/me') return route.fulfill({json:{username:'Tester'}});
+    if (url.pathname === '/api/characters') return route.fulfill({json:[
+      {lodestoneId:'123',characterName:'Test Player',characterWorld:'Alpha',plugin:{resistance}},
+      {lodestoneId:'456',characterName:'Other Player',characterWorld:'Alpha',plugin:{resistance:{PLD:6}}},
+    ]});
+    if (url.pathname === '/api/artifacts/shadowbringers-resistance') {
+      const id = url.searchParams.get('character');
+      return route.fulfill({json:{lodestoneId:id,trackedJobs:'["AST","MNK"]',steps:'{}'}});
+    }
+    return route.fulfill({status:404});
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('artifact-character',JSON.stringify({name:'Test Player',world:'Alpha',lodestoneId:'123'}));
+  });
+  const path = '/artifacts/expansion.html?exp=shadowbringers-resistance';
+  await page.goto(path);
+  const resume = page.locator('#art-resume');
+  await resume.locator('summary').click();
+  await expect(resume.locator('select option')).toHaveText(['AST']);
+  await expect(resume.locator('output')).toHaveText("Step 5 · Augmented Law's Order Astrometer · Detected by Aetherlog");
+  const check = () => page.evaluate(() => {
+    const state = (window as any).artStepState;
+    return ['ot1','ot2a','ot2b','ot2c'].map(step => state('shadowbringers-resistance','*',step));
+  });
+  expect(await check()).toEqual(['plugin-owned','tracked','tracked','tracked']);
+  await resume.getByRole('button', {name:/resume|next quest/i}).click();
+  await expect(page.getByRole('region',{name:'Next action'})).toContainText('A New Playing Field');
+  resistance = {AST:6,PLD:3};
+  await page.evaluate(() => {
+    const now = Date.now();
+    Date.now = () => now + 901000;
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect.poll(check).toEqual(Array(4).fill('plugin-owned'));
+  await expect(page.locator('#art-resume-complete')).toBeVisible();
+  await resume.locator('summary').click();
+  await expect(resume.locator('select option')).toHaveText(['AST']);
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('artifact:shadowbringers-resistance:123') || '{}'));
+  expect(saved.jobs).toEqual({AST:true,MNK:true});
+  expect(saved.steps).toEqual({});
+  await page.evaluate(() => (window as any).artUseCloudChar('456'));
+  await resume.locator('summary').click();
+  await expect(resume.locator('#art-resume-empty')).toBeVisible();
+  resistance = null;
+  await page.goto(path);
+  await resume.locator('summary').click();
+  await expect(resume.locator('#art-resume-empty')).toBeVisible();
+  expect(writes).toEqual([]);
+});

@@ -51,20 +51,21 @@
     {
       "key": "shadowbringers-resistance",
       "name": "Resistance Weapons",
+      "expansion": "Shadowbringers",
       "subtitle": "The Saga of Gunnhildr's Blades",
-      "questline": "Resistance is Not Futile",
+      "questline": "Save the Queen",
       "accent": "#a78bfa",
       "glyph": "⚔️",
       "artDir": "shadowbringers",
       "status": "live",
-      "bannerImg": "data/artifacts/shadowbringers/banner.svg",
+      "bannerImg": "data/artifacts/shadowbringers/forge-splash.webp",
       "npc": "Zlatan in Gangos (6.1, 4.9)",
       "aftercare": {
         "title": "Aftercare — replicas, stats and glamour",
         "points": [
-          "Replicas of any finished stage (including non-glowing Matte versions) come from Regana in Gangos (X:6.0, Y:4.7) for 1,000 gil each — glamour only, zero stats",
+          "Regana, Gangos (X:6.0, Y:4.7), sells available replicas for 1,000 gil each. Stock unlocks by weapon progression. The non-glowing Matte option is for the finished Blade’s weapon.",
           "Augmented Law's Order and Blade's weapons hold 1,167 stat points you allocate yourself, and cannot take materia",
-          "Reallocate stats anytime at the Allagan Node in Gangos (Forged Anew) for 4 Aetherial Sealant — 100 Poetics each from Auriana or Hismena"
+          "Equip the weapon and use Forged Anew at the Allagan Node in Gangos (X:5.9, Y:4.8). It costs four Aetherial Sealants at 100 Poetics each from Auriana or Hismena."
         ]
       },
       "jobs": [
@@ -89,7 +90,7 @@
       "steps": [
         {
           "n": 1,
-          "quest": "Resistance is Not Futile",
+          "quest": "Resistance Is (Not) Futile",
           "wiki": "https://ffxiv.consolegameswiki.com/wiki/Resistance_Is_(Not)_Futile",
           "itemKey": "thav_scalepowder",
           "item": "Thavnairian Scalepowder",
@@ -108,6 +109,7 @@
               "label": "Poetics vendor",
               "yields": 1,
               "activity": "Vendor",
+              "poeticsPerItem": 250,
               "vendor": "Auriana, Hismena, Rowena's Representatives",
               "location": "Mor Dhona (22.7, 6.6) · Idyllshire (5.7, 5.2) · Foundation / Limsa Lominsa Lower Decks / New Gridania / Ul'dah",
               "cost": "250 Poetics each (1,000 total per weapon; first weapon free)"
@@ -146,22 +148,23 @@
               "link": "https://ffxiv.consolegameswiki.com/wiki/The_City_of_Lost_Angels"
             },
             {
-              "t": "Quest chain: Hail to the Queen > Path to the Past > The Bozja Incident > Fire in the Forge",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/Hail_to_the_Queen"
+              "t": "Complete Hail to the Queen → Path to the Past → The Bozja Incident",
+              "link": "https://ffxiv.consolegameswiki.com/wiki/Hail_to_the_Queen",
+              "legacyKey": "Quest chain: Hail to the Queen > Path to the Past > The Bozja Incident > Fire in the Forge"
             }
           ],
           "setup": [
-            "First weapon is free — 1,000 Poetics per weapon from the second on",
-            "Sundry Splendors near any major-city aetheryte: Combat Supplies > Special Arms Materials"
+            "Bring 4 Thavnairian Scalepowder on the job receiving the weapon.",
+            "Sundry Splendors in supported cities: Combat Supplies → Special Arms Materials. Kugane and the Crystarium do not stock it."
           ],
           "where": {
             "npc": "Zlatan",
             "zone": "Gangos",
             "x": 6.1,
             "y": 4.9,
-            "aetheryte": "Gangos Aetheryte",
             "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
-            "hint": "Accept from Zlatan, then buy Scalepowder with Poetics at Auriana (Mor Dhona) or Hismena (Idyllshire)."
+            "hint": "Accept from Zlatan, then buy Scalepowder with Poetics at Auriana (Mor Dhona) or Hismena (Idyllshire).",
+            "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
           },
           "guide": {
             "giver": "Zlatan — Gangos (X:6.1, Y:4.9)",
@@ -169,7 +172,35 @@
             "previous": "Fire in the Forge",
             "next": "For Want of a Memory",
             "patch": "5.25",
-            "blurb": "Zlatan forges your base Resistance weapon. The first copy is free; further copies cost 4 Thavnairian Scalepowder (1,000 Poetics each)."
+            "blurb": "For each additional base weapon, trade 4 Thavnairian Scalepowder to Zlatan. Each powder costs 250 Poetics."
+          },
+          "firstWeapon": {
+            "quest": "Fire in the Forge",
+            "wiki": "https://ffxiv.consolegameswiki.com/wiki/Fire_in_the_Forge",
+            "where": {
+              "npc": "Gerolt",
+              "zone": "Gangos",
+              "x": 6.3,
+              "y": 5.0,
+              "hint": "Follow the quest to Rowena in Kugane (X:11.2, Y:9.8) for the supplied powder, then return to Gerolt. Use the job that should receive the weapon.",
+              "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
+              "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
+            },
+            "guide": {
+              "giver": "Gerolt — Gangos (X:6.3, Y:5.0)",
+              "turnIn": "Gerolt in Gangos",
+              "previous": "The Bozja Incident",
+              "next": "For Want of a Memory",
+              "patch": "5.25",
+              "blurb": "Your first Resistance weapon is the reward for Fire in the Forge. The quest supplies the powder."
+            }
+          },
+          "unlockWhere": {
+            "npc": "Keiten",
+            "zone": "Kugane",
+            "x": 12.2,
+            "y": 12.3,
+            "hint": "Once Shadowbringers and The City of Lost Angels are complete, start Hail to the Queen here."
           }
         },
         {
@@ -185,46 +216,52 @@
           "vendors": [],
           "sources": [
             {
-              "label": "Sea of Clouds / Coerthas Western Highlands FATEs (Tortured)",
+              "label": "Heavensward FATEs",
               "yields": 1,
               "activity": "FATE",
               "location": "Sea of Clouds · Coerthas Western Highlands",
-              "rate": "Guaranteed with Gold medal"
+              "rate": "Guaranteed with Gold medal",
+              "itemKey": "tortured"
             },
             {
-              "label": "Dravanian Forelands / Churning Mists FATEs (Sorrowful)",
+              "label": "Heavensward FATEs",
               "yields": 1,
               "activity": "FATE",
               "location": "Dravanian Forelands · Churning Mists",
-              "rate": "Guaranteed with Gold medal"
+              "rate": "Guaranteed with Gold medal",
+              "itemKey": "sorrowful"
             },
             {
-              "label": "Azys Lla / Dravanian Hinterlands FATEs (Harrowing)",
+              "label": "Heavensward FATEs",
               "yields": 1,
               "activity": "FATE",
               "location": "Azys Lla · Dravanian Hinterlands",
-              "rate": "Guaranteed with Gold medal"
+              "rate": "Guaranteed with Gold medal",
+              "itemKey": "harrowing"
             },
             {
-              "label": "Southern Entrenchment skirmishes / mobs (Tortured)",
+              "label": "Bozjan Southern Front",
               "yields": 1,
               "activity": "Field Operation",
-              "location": "Bozjan Southern Front — Zone 1",
-              "rate": "Random drop"
+              "location": "Southern Entrenchment (Zone 1)",
+              "rate": "Random drop",
+              "itemKey": "tortured"
             },
             {
-              "label": "Old Bozja skirmishes / mobs (Sorrowful)",
+              "label": "Bozjan Southern Front",
               "yields": 1,
               "activity": "Field Operation",
-              "location": "Bozjan Southern Front — Zone 2",
-              "rate": "Random drop"
+              "location": "Old Bozja (Zone 2)",
+              "rate": "Random drop",
+              "itemKey": "sorrowful"
             },
             {
-              "label": "Alermuc Climb skirmishes / mobs (Harrowing)",
+              "label": "Bozjan Southern Front",
               "yields": 1,
               "activity": "Field Operation",
-              "location": "Bozjan Southern Front — Zone 3",
-              "rate": "Random drop"
+              "location": "The Alermuc Climb (Zone 3)",
+              "rate": "Random drop",
+              "itemKey": "harrowing"
             }
           ],
           "subItems": [
@@ -247,37 +284,41 @@
           "collectAchievementIds": null,
           "requirements": [
             {
-              "t": "A Resistance weapon from Fire in the Forge",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/Fire_in_the_Forge"
-            },
-            {
               "t": "MSQ Vows of Virtue, Deeds of Cruelty",
               "link": "https://ffxiv.consolegameswiki.com/wiki/Vows_of_Virtue%2C_Deeds_of_Cruelty"
             },
             {
-              "t": "Side quests: Where Eagles Nest + A Sober Proposal",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/Where_Eagles_Nest"
+              "t": "Progress Where Eagles Nest, then complete A Sober Proposal",
+              "link": "https://ffxiv.consolegameswiki.com/wiki/Where_Eagles_Nest",
+              "legacyKey": "Side quests: Where Eagles Nest + A Sober Proposal",
+              "where": {
+                "npc": "Stressed Soldier",
+                "zone": "Gangos",
+                "x": 5.5,
+                "y": 5.3,
+                "hint": "Start Where Eagles Nest with Marsak (X:6.4, Y:5.7), then speak to the Stressed Soldier.",
+                "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
+                "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
+              }
             }
           ],
           "setup": [
-            "Keep For Want of a Memory active to farm memories passively while doing anything",
-            "HW FATEs are guaranteed with Gold; Bozja skirmishes add mettle, XP and fragments",
-            "Cluster-farm parties in Bozja are the fastest for all four early memories"
+            "Keep For Want of a Memory active. Heavensward FATEs give a memory for a Gold rating; Southern Front drops are random.",
+            "Farm on any job, then switch back to the job that accepted the quest and unequip its relic before turning in."
           ],
           "where": {
             "npc": "Zlatan",
             "zone": "Gangos",
             "x": 6.1,
             "y": 4.9,
-            "aetheryte": "Gangos Aetheryte",
             "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
-            "hideCopy": true,
-            "hint": "Keep the quest active — memories drop passively from Heavensward FATEs and Bozja skirmishes."
+            "hint": "Keep the quest active — memories drop passively from Heavensward FATEs and Bozja skirmishes.",
+            "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
           },
           "guide": {
             "giver": "Zlatan — Gangos (X:6.1, Y:4.9)",
             "turnIn": "Zlatan in Gangos",
-            "previous": "Resistance is Not Futile",
+            "previous": "Your base Resistance weapon",
             "next": "The Will to Resist",
             "patch": "5.35",
             "blurb": "Augment the base weapon with 60 memories of the dying — 20 Tortured, 20 Sorrowful and 20 Harrowing."
@@ -307,7 +348,8 @@
               "yields": 1,
               "activity": "Roulette",
               "location": "Duty Finder",
-              "rate": "1 per day"
+              "rate": "1 per daily roulette bonus",
+              "unit": "day"
             },
             {
               "label": "Bozjan Southern Front enemy drops",
@@ -315,6 +357,13 @@
               "activity": "Field Operation",
               "location": "Bozjan Southern Front",
               "rate": "Rare drop (low %)"
+            },
+            {
+              "label": "Southern Front Critical Engagements",
+              "yields": 1,
+              "activity": "Field Operation",
+              "location": "Bozjan Southern Front",
+              "rate": "Random drop"
             }
           ],
           "collectAchievementIds": {
@@ -336,12 +385,7 @@
             "SCH": 2709,
             "AST": 2710
           },
-          "requirements": [
-            {
-              "t": "An Augmented Base weapon from step 2",
-              "link": null
-            }
-          ],
+          "requirements": [],
           "setup": [
             "Queue synced Great Gubal Library (Hard) or The Antitower; daily levelling roulette",
             "BLU premades and squadrons work; cluster farms also drop these"
@@ -351,16 +395,16 @@
             "zone": "Gangos",
             "x": 6.1,
             "y": 4.9,
-            "aetheryte": "Gangos Aetheryte",
             "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
-            "hint": "Turn in at Zlatan; farm synced level 60 dungeons, levelling roulette or Bozja drops."
+            "hint": "Turn in at Zlatan; farm synced level 60 dungeons, levelling roulette or Bozja drops.",
+            "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
           },
           "guide": {
             "giver": "Zlatan — Gangos (X:6.1, Y:4.9)",
             "turnIn": "Zlatan in Gangos",
             "previous": "For Want of a Memory",
             "next": "Change of Arms",
-            "patch": "5.45",
+            "patch": "5.35",
             "blurb": "Recollection upgrade: 6 Bitter Memories from synced level 60 dungeons, levelling roulette or Bozja drops."
           }
         },
@@ -380,7 +424,8 @@
               "label": "Bozja Critical Engagements",
               "yields": 1,
               "activity": "Field Operation",
-              "location": "Bozjan Southern Front"
+              "location": "Bozjan Southern Front",
+              "rate": "Random drop"
             },
             {
               "label": "Castrum Lacus Litore clear",
@@ -398,34 +443,43 @@
           "collectAchievementIds": null,
           "requirements": [
             {
-              "t": "A Recollection weapon from step 3",
-              "link": null
+              "t": "Resistance Rank 10, Castrum Lacus Litore and The Lady of Blades complete",
+              "link": "https://ffxiv.consolegameswiki.com/wiki/Castrum_Lacus_Litore",
+              "legacyKey": "Resistance Rank 10 + Castrum Lacus Litore cleared",
+              "where": {
+                "npc": "Bajsaljen",
+                "zone": "Bozjan Southern Front",
+                "x": 14.5,
+                "y": 29.6,
+                "hint": "Advance the Southern Front story to rank 10, then take The Lady of Blades to unlock Castrum."
+              }
             },
             {
-              "t": "Resistance Rank 10 + Castrum Lacus Litore cleared",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/Castrum_Lacus_Litore"
-            },
-            {
-              "t": "Gangos side quests: A Sign of What's to Come, Fit for a Queen, In the Queen’s Image",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/A_Sign_of_What's_to_Come"
-            },
-            {
-              "t": "Delubrum Reginae cleared",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/Delubrum_Reginae"
+              "t": "Complete A Sign of What’s to Come, Fit for a Queen (including Delubrum Reginae) and In the Queen’s Image",
+              "link": "https://ffxiv.consolegameswiki.com/wiki/A_Sign_of_What's_to_Come",
+              "legacyKey": "Gangos side quests: A Sign of What's to Come, Fit for a Queen, In the Queen’s Image",
+              "where": {
+                "npc": "Marsak",
+                "zone": "Gangos",
+                "x": 6.4,
+                "y": 5.7,
+                "hint": "Start with Marsak, then see Bajsaljen (X:6.5, Y:5.8) for Fit for a Queen. After Delubrum and your Recollection upgrade, see Gerolt (X:6.2, Y:5.0).",
+                "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
+                "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
+              }
             }
           ],
           "setup": [
-            "Syrcus Tower is the fastest Loathsome farm; Castrum gives 5 per clear when it spawns",
-            "Castrum spawns from skirmish/CE clears — Echo scales it down to ~8 players"
+            "Castrum gives 5 per clear. Crystal Tower gives 1 per synced clear and is an option while Castrum is unavailable."
           ],
           "where": {
             "npc": "Zlatan",
             "zone": "Gangos",
             "x": 6.1,
             "y": 4.9,
-            "aetheryte": "Gangos Aetheryte",
             "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
-            "hint": "Turn in at Zlatan; Syrcus Tower is the fastest farm, Castrum Lacus Litore gives 5 per clear."
+            "hint": "After In the Queen’s Image, accept Change of Arms from Zlatan.",
+            "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
           },
           "guide": {
             "giver": "Zlatan — Gangos (X:6.1, Y:4.9)",
@@ -452,7 +506,7 @@
             "previous": "Change of Arms",
             "next": "A New Path of Resistance",
             "patch": "5.45",
-            "blurb": "Gerolt wants to tune your weapon with a registry of analyzed memories. Supply 18 Haunting and 18 Vexatious memories to the Allagan Node — then the hunt for aetherial sealant begins.",
+            "blurb": "Collect both sets of memories to unlock the next weapon upgrade for this character.",
             "notes": [
               "Memories for this step cannot be earned inside Bozja or Zadnor — FATEs and alliance raids only."
             ]
@@ -501,28 +555,18 @@
             }
           ],
           "collectAchievementIds": null,
-          "requirements": [
-            {
-              "t": "Step 4 (Change of Arms) done",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/Change_of_Arms"
-            },
-            {
-              "t": "Patch 5.45+",
-              "link": null
-            }
-          ],
+          "requirements": [],
           "setup": [
-            "Void Ark + Rabanastre are the fastest raids; FATE drop rates were buffed in 5.58",
-            "Cannot be earned inside Bozja or Zadnor"
+            "One-time per character. Keep the quest active while farming. Each eligible alliance raid gives 3 of its memory type."
           ],
           "where": {
             "npc": "Gerolt",
             "zone": "Gangos",
             "x": 6.2,
             "y": 5.0,
-            "aetheryte": "Gangos Aetheryte",
             "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
-            "hint": "Talk to Gerolt, then feed 18 Haunting + 18 Vexatious memories to the Allagan Node."
+            "hint": "Accept from Gerolt. Turn in both sets to the Allagan Node (X:5.9, Y:4.8).",
+            "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
           }
         },
         {
@@ -541,15 +585,15 @@
               "label": "Delubrum Reginae",
               "yields": 3,
               "activity": "Field Operation",
-              "location": "Bozjan Southern Front (Gangos unlock)",
-              "note": "Also drops Raw Emotions — farm steps 5 and 6 together. Use essences; good runs under 15 min"
+              "location": "Gangos · Sjeros (5.5, 5.4) or Lost Trace · Mikoto",
+              "note": "Can also give Raw Emotions if Irresistible is unlocked and active."
             },
             {
               "label": "Palace of the Dead (per 10 floors)",
               "yields": 1,
               "activity": "Deep Dungeon",
-              "location": "Quarrymill",
-              "rate": "Per 10 floors: 1–60 ~10–20%, 61–100 ~30%, 101–150 ~80%, 151+ 100%"
+              "location": "Quarrymill, South Shroud (25.2, 20.6)",
+              "rate": "Random drop per 10 floors; higher floors improve the chance"
             }
           ],
           "collectAchievementIds": {
@@ -571,32 +615,27 @@
             "SCH": 2783,
             "AST": 2784
           },
-          "requirements": [
-            {
-              "t": "One-time quest The Resistance Remembers done",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/The_Resistance_Remembers"
-            }
-          ],
+          "requirements": [],
           "setup": [
-            "Delubrum Reginae is fastest (<15 min with essences and Lost Actions)",
-            "Delubrum also drops Raw Emotions — farm steps 5 and 6 together",
-            "Palace of the Dead odds per 10 floors: 1–60 ~10–20%, 61–100 ~30%, 101–150 ~80%, 151+ 100%"
+            "Delubrum Reginae (Normal) gives 3 artifacts per clear. A Party Finder group with essences can make clears more reliable.",
+            "You can earn Raw Emotions in the same runs only after Irresistible is unlocked and active on a different weapon.",
+            "Palace of the Dead is an alternative. Drops are more likely on higher floors."
           ],
           "where": {
             "npc": "Zlatan",
             "zone": "Gangos",
             "x": 6.1,
             "y": 4.9,
-            "aetheryte": "Gangos Aetheryte",
             "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
-            "hint": "Turn in at Zlatan; Delubrum Reginae is fastest and also drops Raw Emotions for step 6."
+            "hint": "Accept from Zlatan. Turn in at the Allagan Node (X:5.9, Y:4.8) and allocate your weapon stats.",
+            "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
           },
           "guide": {
             "giver": "Zlatan — Gangos (X:6.1, Y:4.9)",
-            "turnIn": "Zlatan in Gangos",
+            "turnIn": "Allagan Node — Gangos (X:5.9, Y:4.8)",
             "previous": "The Resistance Remembers",
             "next": "Spare Parts / Tell Me a Story / A Fond Memory",
-            "patch": "5.55",
+            "patch": "5.45",
             "blurb": "Augmented Law's Order: 15 Timeworn Artifacts from Delubrum Reginae or Palace of the Dead."
           }
         },
@@ -618,7 +657,7 @@
             "patch": "5.55",
             "blurb": "The House of Splendors will trade a binding reagent for 30 compact axles and 30 compact springs for Idyllshire goblin metalworkers. Farm Zadnor Zone 1 or Alexander raids.",
             "notes": [
-              "Raids must be run synced with a full party (8). A1/A4 style speed-clears are fastest."
+              "Complete the three quests, then take A Done Deal from Gerolt in Gangos (X:6.2, Y:5.0)."
             ]
           },
           "vendors": [],
@@ -665,21 +704,40 @@
           "collectAchievementIds": null,
           "requirements": [
             {
-              "t": "Step 5 done for a weapon",
-              "link": null
+              "t": "MSQ Futures Rewritten complete",
+              "link": "https://ffxiv.consolegameswiki.com/wiki/Futures_Rewritten"
             },
             {
               "t": "Zadnor unlocked (A New Playing Field)",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/A_New_Playing_Field"
+              "link": "https://ffxiv.consolegameswiki.com/wiki/A_New_Playing_Field",
+              "where": {
+                "npc": "Marsak",
+                "zone": "Gangos",
+                "x": 6.4,
+                "y": 5.7,
+                "hint": "Complete Futures Rewritten and Fit for a Queen before starting the Zadnor unlock.",
+                "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
+                "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
+              }
             },
             {
-              "t": "What Dreams Are Made Of accepted",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/What_Dreams_Are_Made_Of"
+              "t": "What Dreams Are Made Of complete",
+              "link": "https://ffxiv.consolegameswiki.com/wiki/What_Dreams_Are_Made_Of",
+              "legacyKey": "What Dreams Are Made Of accepted",
+              "where": {
+                "npc": "Gerolt",
+                "zone": "Gangos",
+                "x": 6.2,
+                "y": 5.0,
+                "hint": "After A New Path of Resistance and the Zadnor unlock, see Gerolt, then Zlatan (X:6.1, Y:4.9).",
+                "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
+                "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
+              }
             }
           ],
           "setup": [
-            "Pick up Spare Parts, Tell Me a Story and A Fond Memory all at once",
-            "Gold rank in Zadnor = 100% drops; Alexander raids synced, full party (8)"
+            "Accept all three quests from Zlatan before farming. The order you turn them in does not matter.",
+            "Zadnor Zone 1: 1 item per qualifying skirmish and 2 of the other item per qualifying Critical Engagement. Synced eight-player raids are an alternative."
           ],
           "parallel": "ot2",
           "where": {
@@ -687,9 +745,9 @@
             "zone": "Gangos",
             "x": 6.1,
             "y": 4.9,
-            "aetheryte": "Gangos Aetheryte",
             "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
-            "hint": "Pick up all three Zadnor quests at once; farm Zone 1 skirmishes/CEs or Alexander raids."
+            "hint": "Pick up all three Zadnor quests at once; farm Zone 1 skirmishes/CEs or Alexander raids.",
+            "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
           }
         },
         {
@@ -710,7 +768,7 @@
             "patch": "5.55",
             "blurb": "Pen 30 volumes each of battle memoirs for a shipment of metal alloy. Farm Zadnor Zone 2 or Omega raids — then decline the wholesale contract.",
             "notes": [
-              "Raids must be run synced with a full party (8). O1/O3 style speed-clears are fastest."
+              "Complete the three quests, then take A Done Deal from Gerolt in Gangos (X:6.2, Y:5.0)."
             ]
           },
           "vendors": [],
@@ -757,21 +815,40 @@
           "collectAchievementIds": null,
           "requirements": [
             {
-              "t": "Step 5 done for a weapon",
-              "link": null
+              "t": "MSQ Futures Rewritten complete",
+              "link": "https://ffxiv.consolegameswiki.com/wiki/Futures_Rewritten"
             },
             {
               "t": "Zadnor unlocked (A New Playing Field)",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/A_New_Playing_Field"
+              "link": "https://ffxiv.consolegameswiki.com/wiki/A_New_Playing_Field",
+              "where": {
+                "npc": "Marsak",
+                "zone": "Gangos",
+                "x": 6.4,
+                "y": 5.7,
+                "hint": "Complete Futures Rewritten and Fit for a Queen before starting the Zadnor unlock.",
+                "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
+                "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
+              }
             },
             {
-              "t": "What Dreams Are Made Of accepted",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/What_Dreams_Are_Made_Of"
+              "t": "What Dreams Are Made Of complete",
+              "link": "https://ffxiv.consolegameswiki.com/wiki/What_Dreams_Are_Made_Of",
+              "legacyKey": "What Dreams Are Made Of accepted",
+              "where": {
+                "npc": "Gerolt",
+                "zone": "Gangos",
+                "x": 6.2,
+                "y": 5.0,
+                "hint": "After A New Path of Resistance and the Zadnor unlock, see Gerolt, then Zlatan (X:6.1, Y:4.9).",
+                "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
+                "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
+              }
             }
           ],
           "setup": [
-            "Pick up all three quests at once; farm them together in Zadnor",
-            "Gold rank = 100%; Omega raids synced, full party (8)"
+            "Accept all three quests from Zlatan before farming. The order you turn them in does not matter.",
+            "Zadnor Zone 2: 1 item per qualifying skirmish and 2 of the other item per qualifying Critical Engagement. Synced eight-player raids are an alternative."
           ],
           "parallel": "ot2",
           "where": {
@@ -779,9 +856,9 @@
             "zone": "Gangos",
             "x": 6.1,
             "y": 4.9,
-            "aetheryte": "Gangos Aetheryte",
             "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
-            "hint": "Pick up all three Zadnor quests at once; farm Zone 2 skirmishes/CEs or Omega raids."
+            "hint": "Pick up all three Zadnor quests at once; farm Zone 2 skirmishes/CEs or Omega raids.",
+            "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
           }
         },
         {
@@ -802,7 +879,7 @@
             "patch": "5.55",
             "blurb": "Supply 30 Bleak and 30 Lurid memories so the House of Splendors will share its emotion-binding scrolls. Farm Zadnor Zone 3 or Eden raids.",
             "notes": [
-              "Raids must be run synced with a full party (8). E1/E3 style speed-clears are fastest."
+              "Complete the three quests, then take A Done Deal from Gerolt in Gangos (X:6.2, Y:5.0)."
             ]
           },
           "vendors": [],
@@ -849,21 +926,40 @@
           "collectAchievementIds": null,
           "requirements": [
             {
-              "t": "Step 5 done for a weapon",
-              "link": null
+              "t": "MSQ Futures Rewritten complete",
+              "link": "https://ffxiv.consolegameswiki.com/wiki/Futures_Rewritten"
             },
             {
               "t": "Zadnor unlocked (A New Playing Field)",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/A_New_Playing_Field"
+              "link": "https://ffxiv.consolegameswiki.com/wiki/A_New_Playing_Field",
+              "where": {
+                "npc": "Marsak",
+                "zone": "Gangos",
+                "x": 6.4,
+                "y": 5.7,
+                "hint": "Complete Futures Rewritten and Fit for a Queen before starting the Zadnor unlock.",
+                "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
+                "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
+              }
             },
             {
-              "t": "What Dreams Are Made Of accepted",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/What_Dreams_Are_Made_Of"
+              "t": "What Dreams Are Made Of complete",
+              "link": "https://ffxiv.consolegameswiki.com/wiki/What_Dreams_Are_Made_Of",
+              "legacyKey": "What Dreams Are Made Of accepted",
+              "where": {
+                "npc": "Gerolt",
+                "zone": "Gangos",
+                "x": 6.2,
+                "y": 5.0,
+                "hint": "After A New Path of Resistance and the Zadnor unlock, see Gerolt, then Zlatan (X:6.1, Y:4.9).",
+                "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
+                "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
+              }
             }
           ],
           "setup": [
-            "Finish with the one-time quest A Done Deal afterwards",
-            "Gold rank = 100%; Eden raids synced, full party (8)"
+            "Accept all three quests from Zlatan before farming. The order you turn them in does not matter.",
+            "Zadnor Zone 3: 1 item per qualifying skirmish and 2 of the other item per qualifying Critical Engagement. Synced eight-player raids are an alternative."
           ],
           "parallel": "ot2",
           "where": {
@@ -871,9 +967,9 @@
             "zone": "Gangos",
             "x": 6.1,
             "y": 4.9,
-            "aetheryte": "Gangos Aetheryte",
             "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
-            "hint": "Pick up all three Zadnor quests at once; farm Zone 3 skirmishes/CEs or Eden raids."
+            "hint": "Pick up all three Zadnor quests at once; farm Zone 3 skirmishes/CEs or Eden raids.",
+            "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
           }
         },
         {
@@ -898,20 +994,20 @@
               "label": "Delubrum Reginae",
               "yields": 2,
               "activity": "Field Operation",
-              "location": "Bozjan Southern Front"
+              "location": "Gangos · Sjeros (5.5, 5.4) or Lost Trace · Mikoto"
             },
             {
-              "label": "Level 70 dungeons (synced, no Unrestricted Party)",
+              "label": "Level 70 Stormblood dungeons (synced)",
               "yields": 1,
               "activity": "Dungeon",
-              "location": "Any level 70 dungeon, synced",
-              "note": "Fastest with BLU parties: Hells’ Lid, The Burn, Fractal (Hard)"
+              "location": "Stormblood · Level 70 dungeons",
+              "note": "Hells’ Lid is a common route. Leave Unrestricted Party off."
             },
             {
               "label": "Heaven-on-High (per set of floors)",
               "yields": 1,
               "activity": "Deep Dungeon",
-              "location": "Ruby Sea",
+              "location": "Crick, The Ruby Sea (21.4, 9.2)",
               "rate": "Rare — higher floors = better odds"
             }
           ],
@@ -936,27 +1032,31 @@
           },
           "requirements": [
             {
-              "t": "One-time quests Spare Parts + Tell Me a Story + A Fond Memory done",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/Spare_Parts"
-            },
-            {
               "t": "A Done Deal complete",
-              "link": "https://ffxiv.consolegameswiki.com/wiki/A_Done_Deal"
+              "link": "https://ffxiv.consolegameswiki.com/wiki/A_Done_Deal",
+              "where": {
+                "npc": "Gerolt",
+                "zone": "Gangos",
+                "x": 6.2,
+                "y": 5.0,
+                "hint": "Start A Done Deal after turning in all three Zadnor grinds. Finish with Zlatan to unlock Irresistible.",
+                "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
+                "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
+              }
             }
           ],
           "setup": [
-            "Fastest: BLU parties in Hells’ Lid, The Burn or Fractal (Hard)",
-            "Dalriada is quick when it pops; Delubrum double-dips Timeworn Artifacts",
-            "Heaven-on-High is the worst option"
+            "Keep Irresistible active to get Raw Emotions. Dungeon runs must be level 70 Stormblood dungeons with normal sync.",
+            "Dalriada requires Resistance rank 25 and March of the Bloody Queen. Delubrum Reginae (Normal) can also give Timeworn Artifacts if A New Path of Resistance is active on another weapon."
           ],
           "where": {
             "npc": "Zlatan",
             "zone": "Gangos",
             "x": 6.1,
             "y": 4.9,
-            "aetheryte": "Gangos Aetheryte",
             "mapImg": "data/artifacts/shadowbringers/maps/gangos.jpg",
-            "hint": "Final turn-in at Zlatan; BLU parties in level 70 dungeons are the fastest farm."
+            "hint": "Accept and turn in with Zlatan. Bring the unequipped Augmented Law’s Order weapon for the job that accepted Irresistible.",
+            "travel": "From the Doman Enclave, take the Gangos aetheryte connection or speak to the Airship Pilot (X:9.1, Y:8.7)."
           },
           "guide": {
             "giver": "Zlatan — Gangos (X:6.1, Y:4.9)",

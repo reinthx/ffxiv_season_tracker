@@ -1,6 +1,6 @@
 # Character card backgrounds
 
-Official FINAL FANTASY XIV images © SQUARE ENIX. Files are unmodified. The website uses CSS for framing and readability.
+Official FINAL FANTASY XIV images © SQUARE ENIX. The original files are retained for full-resolution Series card exports. The Artifacts pages display re-encoded WebP copies from `docs/backdrops/optimized/`, capped at 800 pixels wide on phones and 1440 pixels elsewhere. The copies preserve the full image and use the existing CSS framing.
 
 [Materials Usage License](https://support.na.square-enix.com/rule.php?id=5382&la=1&tag=authc)
 

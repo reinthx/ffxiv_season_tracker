@@ -9,8 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/tracker.css">
 </head>
-<body data-exp="all">
+<body class="tracker" data-section="artifacts" data-exp="all">
 
 <div class="page-wrap">
 
@@ -21,11 +22,9 @@
     </div>
     <div id="header-theme-controls" style="position:absolute; top:0; right:0; display:flex; align-items:center; gap:8px;"></div>
     <div class="page-eyebrow"><a class="aetherlog-home" href="/"><img src="/aetherlog.svg" width="28" height="28" alt="">Aetherlog</a></div>
-    <h1 class="font-cinzel" id="exp-title" style="font-size:clamp(1.8rem,5vw,3rem); font-weight:700; color:var(--gold); margin-bottom:6px; line-height:1.1;">Relic Guide</h1>
-    <p id="exp-sub" style="color:var(--text-muted); font-size:0.83rem;"></p>
+    <h1 id="exp-title">Relic Guide</h1>
     <div id="site-nav"></div>
-    <div id="art-exp-pills" style="margin-top:10px;"></div>
-    <div style="margin-top:10px;"><a href="/artifacts/" style="font-size:12px; color:var(--text-muted);">← All relic guides</a></div>
+    <nav id="art-exp-nav" class="art-exp-nav" aria-label="Relic expansions" hidden></nav>
   </header>
 
   <div id="data-load-error" class="error-banner"></div>
@@ -40,26 +39,45 @@
     <button class="btn btn-outline" style="font-size:12px; padding:5px 12px; border-color:rgba(167,139,250,0.5); white-space:nowrap;" onclick="artLoadOwnArt()">← Back to your grind</button>
   </div>
 
+  <section id="art-next-action" class="art-next-action" aria-label="Next action" hidden></section>
+
+  <section class="tracker-hero art-tracker-hero" id="art-tracker-hero" aria-label="Relic progress" hidden>
+    <div class="tracker-player">
+      <div class="tracker-portrait" id="art-hero-portrait"><span>✦</span><img hidden alt="" referrerpolicy="no-referrer"></div>
+      <div class="tracker-name">
+        <div class="tracker-eyebrow" id="art-hero-questline"></div>
+        <h2 id="art-hero-player">Your relic progress</h2>
+        <div id="art-hero-world"></div>
+      </div>
+    </div>
+    <div class="tracker-meters">
+      <div class="meter-caption"><span>Weapons complete</span><strong id="art-hero-weapons-count"></strong></div>
+      <progress id="art-hero-weapons" aria-label="Weapons complete" max="1" value="0"></progress>
+      <div class="meter-caption"><span>Weapon stages complete</span><strong id="art-hero-stages-count"></strong></div>
+      <progress id="art-hero-stages" aria-label="Weapon stages complete" max="1" value="0"></progress>
+    </div>
+  </section>
+
   <!-- ══ CHARACTER (same link card as the hub) ═════════ -->
-  <div class="char-card-section" style="margin-bottom:14px;">
-    <div class="char-card-header" onclick="this.closest('.char-card-section').dataset.userToggled='1';this.closest('.char-card-section').classList.toggle('open')">
+  <div id="art-guide-character" class="char-card-section" style="margin-bottom:14px;" hidden>
+    <button type="button" class="char-card-header" aria-expanded="false" aria-controls="art-char-form" onclick="toggleArtCharForm(this)">
       <em class="char-toggle-icon">▶</em>
       <span class="font-cinzel" style="font-size:0.82rem; letter-spacing:0.06em;">Link Your Character</span>
       <span style="font-size:10px; color:var(--text-muted); font-weight:400; margin-left:2px;">— enables FFXIV Collect achievement sync</span>
-    </div>
+    </button>
     <div id="art-char-display" class="char-badge" style="display:none;"></div>
-    <div class="char-card-body">
+    <div class="char-card-body" id="art-char-form">
       <p style="font-size:11px; color:var(--text-muted); margin-bottom:12px; line-height:1.6;">
         Link your Lodestone character to auto-mark relic steps from FFXIV Collect achievements.
         Steps without a known achievement ID stay manual-only. Manual ticks always override.
       </p>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
         <div>
-          <label class="field-label">Character Name</label>
+          <label class="field-label" for="art-char-name">Character Name</label>
           <input type="text" id="art-char-name" placeholder="Firstname Lastname" style="width:100%;">
         </div>
         <div>
-          <label class="field-label">Home World</label>
+          <label class="field-label" for="art-char-world">Home World</label>
           <select id="art-char-world" onchange="onArtWorldChange()">
             <option value="">— Select World —</option>
           </select>
@@ -79,6 +97,21 @@
 
   <!-- ══ EXPANSION HEADER + CLASS PICKER ════════════════ -->
   <div id="art-tab-content"></div>
+
+  <details id="art-resume" class="card art-resume" hidden>
+    <summary>Resume from my current weapon stage</summary>
+    <p id="art-resume-empty" hidden>Complete Step 1 on a tracked job to resume.</p>
+    <form hidden>
+      <label>Job
+        <select name="job" required></select>
+      </label>
+      <div class="art-resume-stage">
+        <label for="art-resume-weapon">Recorded weapon</label>
+        <output id="art-resume-weapon"></output>
+      </div>
+      <button type="submit" class="btn btn-gold">Resume tracking</button>
+    </form>
+  </details>
 
   <!-- ══ THE GUIDE: unlock bubble → breadcrumbs → steps ══ -->
   <div id="art-guide"></div>
@@ -147,6 +180,7 @@
 <script src="../js/shared-character.js"></script>
 <script src="../js/site-nav.js"></script>
 <script src="../js/site-header.js"></script>
+<script src="../js/tracker-portrait.js"></script>
 <script src="../js/artifact.js" defer></script>
 <script src="../js/artifact-render.js" defer></script>
 <script src="../js/artifact-collect.js" defer></script>
