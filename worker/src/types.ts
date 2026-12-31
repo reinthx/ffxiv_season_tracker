@@ -40,6 +40,7 @@ export interface CharacterRow {
 
 /** Row shape returned from moogle_progress queries */
 export interface MoogleProgressRow {
+  revision:             number;
   lodestone_id:         string;
   event_key:            string;
   wishlist:             string;
@@ -53,6 +54,7 @@ export interface MoogleProgressRow {
 
 /** Request body for PUT /api/moogle/:eventKey */
 export interface PutMoogleBody {
+  baseRevision:        number; // 0 creates a character/event save
   lodestone_id:        string;  // '' = account-level fallback
   wishlist:            string;  // JSON
   tomes_current:       number;

@@ -145,10 +145,11 @@ export async function getMoogleProgress(
   userId: number,
   lodestoneId: string,
   eventKey: string,
+  allowFallback = true,
 ): Promise<MoogleProgressRow | null> {
   const row = await env.DB.prepare(
     `SELECT lodestone_id, event_key, wishlist, tomes_current, weekly_objectives,
-            standard_objectives, minimog_challenges, ultimog_challenges, updated_at
+            standard_objectives, minimog_challenges, ultimog_challenges, updated_at, revision
      FROM moogle_progress
      WHERE user_id = ? AND lodestone_id = ? AND event_key = ?`
   ).bind(userId, lodestoneId, eventKey).first<MoogleProgressRow>();
@@ -158,10 +159,10 @@ export async function getMoogleProgress(
   // Fallback: if a specific character was requested but no row found,
   // try the account-level slot (lodestone_id = ''). Covers migrated data
   // and users who haven't linked a character yet.
-  if (lodestoneId !== '') {
+  if (allowFallback && lodestoneId !== '') {
     return env.DB.prepare(
       `SELECT lodestone_id, event_key, wishlist, tomes_current, weekly_objectives,
-              standard_objectives, minimog_challenges, ultimog_challenges, updated_at
+              standard_objectives, minimog_challenges, ultimog_challenges, updated_at, revision
        FROM moogle_progress
        WHERE user_id = ? AND lodestone_id = '' AND event_key = ?`
     ).bind(userId, eventKey).first<MoogleProgressRow>();
@@ -175,27 +176,35 @@ export async function putMoogleProgress(
   userId: number,
   eventKey: string,
   body: PutMoogleBody,
-): Promise<void> {
+): Promise<number | null> {
   const lodestoneId = body.lodestone_id ?? '';
-  await env.DB.prepare(
-    `INSERT INTO moogle_progress
-       (user_id, lodestone_id, event_key, wishlist, tomes_current, weekly_objectives,
-        standard_objectives, minimog_challenges, ultimog_challenges, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-     ON CONFLICT(user_id, lodestone_id, event_key) DO UPDATE SET
-       wishlist            = excluded.wishlist,
-       tomes_current       = excluded.tomes_current,
-       weekly_objectives   = excluded.weekly_objectives,
-       standard_objectives = excluded.standard_objectives,
-       minimog_challenges  = excluded.minimog_challenges,
-       ultimog_challenges  = excluded.ultimog_challenges,
-       updated_at          = datetime('now')`
-  ).bind(
-    userId, lodestoneId, eventKey,
-    body.wishlist, body.tomes_current,
-    body.weekly_objectives, body.standard_objectives,
-    body.minimog_challenges, body.ultimog_challenges,
-  ).run();
+  const values = [body.wishlist, body.tomes_current, body.weekly_objectives,
+    body.standard_objectives, body.minimog_challenges, body.ultimog_challenges];
+  const key = [userId, lodestoneId, eventKey];
+  const result = body.baseRevision === 0
+    ? await env.DB.prepare(
+      `INSERT INTO moogle_progress (user_id, lodestone_id, event_key, wishlist, tomes_current,
+         weekly_objectives, standard_objectives, minimog_challenges, ultimog_challenges)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, lodestone_id, event_key) DO NOTHING RETURNING revision`
+    ).bind(...key, ...values).first<{revision: number}>()
+    : await env.DB.prepare(
+      `UPDATE moogle_progress SET wishlist = ?, tomes_current = ?, weekly_objectives = ?,
+         standard_objectives = ?, minimog_challenges = ?, ultimog_challenges = ?,
+         revision = revision + 1, updated_at = datetime('now')
+       WHERE user_id = ? AND lodestone_id = ? AND event_key = ? AND revision = ?
+       RETURNING revision`
+    ).bind(...values, ...key, body.baseRevision).first<{revision: number}>();
+  if (result) return result.revision;
+
+  // A retry after a lost response can acknowledge the same save without writing it again.
+  const row = await getMoogleProgress(env, userId, lodestoneId, eventKey, false);
+  if (row && row.wishlist === body.wishlist && row.tomes_current === body.tomes_current &&
+      row.weekly_objectives === body.weekly_objectives && row.standard_objectives === body.standard_objectives &&
+      row.minimog_challenges === body.minimog_challenges && row.ultimog_challenges === body.ultimog_challenges) {
+    return row.revision;
+  }
+  return null;
 }
 
 // ── FFXIV Collect cache ────────────────────────────────────────────────

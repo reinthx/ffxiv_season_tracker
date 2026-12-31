@@ -304,6 +304,14 @@
   #farm-plan select { width:100%; font-size:13px; padding:9px 4px; }
 }
 
+.moogle-cloud {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px;
+  margin:0 0 14px; font-size:13px; color:var(--text-muted);
+}
+.moogle-cloud [hidden], .moogle-cloud[hidden] { display:none; }
+.moogle-cloud .btn { min-height:34px; }
+.moogle-cloud[data-state="conflict"] { color:var(--gold); }
+
 .art-exp-nav[hidden] { display:none; }
 .art-exp-nav {
   display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px;

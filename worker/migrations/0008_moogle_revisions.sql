@@ -1,0 +1,1 @@
+ALTER TABLE moogle_progress ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;

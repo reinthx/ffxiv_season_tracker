@@ -92,12 +92,14 @@ function challengeDone(id) {
 }
 
 function tomeHistoryKey() {
+  const scope = moogleScope();
+  if (scope) return STORAGE_KEYS.tomeHistory + ':' + scope;
   return STORAGE_KEYS.tomeHistory + ':' + EVENT.key + (moogleSnapshot() ? ':' + CHAR.lodestoneId : '');
 }
 
 function persist() {
   if (!EVENT) return;
-  const key = EVENT.key;
+  const key = moogleScope() || EVENT.key;
   try {
     localStorage.setItem(STORAGE_KEYS.wishlist   + ':' + key, JSON.stringify(WISHLIST));
     localStorage.setItem(STORAGE_KEYS.tomes      + ':' + key, String(TOMES));
@@ -106,16 +108,25 @@ function persist() {
   } catch {}
 }
 
-function loadPersisted() {
+function loadPersisted(allowLegacy = false) {
   if (!EVENT) return;
-  const key = EVENT.key;
+  const scope = moogleScope();
+  const key = scope || EVENT.key;
+  WISHLIST = {};
+  TOMES = 0;
+  CHALLENGES = {};
+  TOME_HISTORY = [];
   try {
-    const wl = localStorage.getItem(STORAGE_KEYS.wishlist + ':' + key);
+    const read = store => localStorage.getItem(store + ':' + key)
+      ?? (scope && allowLegacy ? localStorage.getItem(store + ':' + EVENT.key) : null);
+    const wl = read(STORAGE_KEYS.wishlist);
     WISHLIST = wl ? JSON.parse(wl) : {};
-    TOMES    = parseInt(localStorage.getItem(STORAGE_KEYS.tomes + ':' + key) || '0') || 0;
-    const ch = localStorage.getItem(STORAGE_KEYS.challenges + ':' + key);
+    TOMES    = parseInt(read(STORAGE_KEYS.tomes) || '0') || 0;
+    const ch = read(STORAGE_KEYS.challenges);
     CHALLENGES = ch ? JSON.parse(ch) : {};
-    const th = localStorage.getItem(tomeHistoryKey());
+    const th = localStorage.getItem(tomeHistoryKey()) || (scope && allowLegacy &&
+      (localStorage.getItem(STORAGE_KEYS.tomeHistory + ':' + EVENT.key + ':' + CHAR.lodestoneId)
+        || localStorage.getItem(STORAGE_KEYS.tomeHistory + ':' + EVENT.key)));
     TOME_HISTORY = th ? JSON.parse(th) : [];
   } catch {}
 }
@@ -437,6 +448,11 @@ window.addEventListener('load', async () => {
   loadCharData();
   buildWorldSelect('mog-char-world');
   await loadData();
+  if (!EVENT && UPCOMING_EVENT) {
+    EVENT = UPCOMING_EVENT;
+    EVENT_IS_UPCOMING = true;
+    renderUpcomingBanner(UPCOMING_EVENT);
+  }
   loadPersisted();
   await initCloudAuth();
   checkPluginOnReturn(moogleSnapshot, refreshPluginBalance);
@@ -444,26 +460,17 @@ window.addEventListener('load', async () => {
   document.getElementById('main-content').style.display = 'block';
 
   if (!EVENT) {
-    if (UPCOMING_EVENT) {
-      // Enter planning mode: use upcoming event data so all tabs work,
-      // but block purchasing so users can only wishlist / mark collected.
-      EVENT = UPCOMING_EVENT;
-      EVENT_IS_UPCOMING = true;
-      renderUpcomingBanner(UPCOMING_EVENT);
-    } else {
-      document.getElementById('no-active-event').style.display = 'block';
-      ['wishlist','farm','challenges'].forEach(t => {
-        const btn = document.getElementById(`tab-btn-${t}`);
-        if (btn) btn.style.display = 'none';
-      });
-      switchTab('history');
-      return;
-    }
+    document.getElementById('no-active-event').style.display = 'block';
+    ['wishlist','farm','challenges'].forEach(t => {
+      const btn = document.getElementById(`tab-btn-${t}`);
+      if (btn) btn.style.display = 'none';
+    });
+    switchTab('history');
+    return;
   }
 
   document.getElementById('event-banner').style.display = EVENT_IS_UPCOMING ? 'none' : 'block';
 
-  loadPersisted();
   document.getElementById('inp-tomes').value = TOMES;
   renderAll();
   renderCharDisplay();

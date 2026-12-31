@@ -66,14 +66,18 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
   if (moogleMatch) {
     const eventKey = decodeURIComponent(moogleMatch[1]);
     if (!/^[a-z0-9-]+$/.test(eventKey)) return errorResponse('Invalid event key', 400);
+    const account = request.headers.get('X-Moogle-Account');
+    if (account !== null && account !== s.discordId)
+      return errorResponse('Signed-in account changed', 403);
 
     if (method === 'GET') {
       const lodestoneId = url.searchParams.get('character') ?? '';
       const row = await getMoogleProgress(env, s.userId, lodestoneId, eventKey);
       if (!row) return errorResponse('Not found', 404);
-      return jsonResponse({
+      const response = jsonResponse({
         lodestoneId:        row.lodestone_id,
         eventKey:           row.event_key,
+        revision:           row.revision,
         wishlist:           row.wishlist,
         tomesCurrent:       row.tomes_current,
         weeklyObjectives:   row.weekly_objectives,
@@ -82,6 +86,8 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         ultimogChallenges:  row.ultimog_challenges,
         updatedAt:          row.updated_at,
       });
+      response.headers.set('Cache-Control', 'private, no-store');
+      return response;
     }
 
     if (method === 'PUT') {
@@ -89,9 +95,18 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
       if (raw === null) return errorResponse('Payload too large', 413);
       let body: PutMoogleBody;
       try { body = JSON.parse(raw) as PutMoogleBody; } catch { return errorResponse('Invalid JSON', 400); }
-      if (typeof body.tomes_current !== 'number') return errorResponse('tomes_current must be a number', 400);
-      await putMoogleProgress(env, s.userId, eventKey, body);
-      return new Response(null, { status: 204 });
+      if (!body || !Number.isSafeInteger(body.tomes_current) || body.tomes_current < 0 ||
+          typeof (body.lodestone_id ?? '') !== 'string' ||
+          [body.wishlist, body.weekly_objectives, body.standard_objectives,
+            body.minimog_challenges, body.ultimog_challenges].some(value => typeof value !== 'string'))
+        return errorResponse('Invalid Moogle save', 400);
+      if (body.baseRevision === undefined) return errorResponse('Read the latest save before editing', 428);
+      if (account === null) return errorResponse('Confirm the signed-in account before editing', 428);
+      if (!Number.isSafeInteger(body.baseRevision) || body.baseRevision < 0)
+        return errorResponse('Invalid base revision', 400);
+      const revision = await putMoogleProgress(env, s.userId, eventKey, body);
+      if (revision === null) return errorResponse('Moogle save changed elsewhere', 409);
+      return new Response(null, { status: 204, headers: { 'X-Moogle-Revision': String(revision) } });
     }
   }
 

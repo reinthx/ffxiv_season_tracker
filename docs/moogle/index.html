@@ -62,6 +62,14 @@
   <!-- ══ MAIN CONTENT (hidden until event loaded) ════════ -->
   <div id="main-content" style="display:none;">
 
+    <div id="moogle-cloud" class="moogle-cloud" hidden>
+      <span id="moogle-cloud-status" role="status"></span>
+      <button class="btn btn-outline" id="moogle-cloud-retry" type="button" hidden>Retry</button>
+      <a class="btn btn-outline" id="moogle-cloud-signin" href="/auth/login?returnTo=/moogle/" hidden>Sign in again</a>
+      <button class="btn btn-outline" id="moogle-cloud-load" type="button" hidden>Use cloud save</button>
+      <button class="btn btn-outline" id="moogle-cloud-keep" type="button" hidden>Replace cloud save</button>
+    </div>
+
     <!-- ══ TAB NAV ═════════════════════════════════════════ -->
     <nav class="tab-nav">
       <button class="tab-btn active" id="tab-btn-wishlist"   onclick="switchTab('wishlist')">Wishlist</button>
@@ -312,6 +320,7 @@
 <script src="../js/moogle-farm.js" defer></script>
 <script src="../js/moogle-collect.js" defer></script>
 <script src="../js/moogle-character.js" defer></script>
+<script src="../js/moogle-sync.js" defer></script>
 <script src="../js/moogle-auth.js" defer></script>
 <div class="art-credit">FINAL FANTASY XIV imagery © SQUARE ENIX</div>
 </body>

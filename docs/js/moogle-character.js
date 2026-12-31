@@ -134,7 +134,8 @@ function showCharResult(resultEl, entry) {
 }
 
 function applyCharacter(name, world, lodestoneId, avatarUrl) {
-  CHAR = { name, world, lodestoneId, avatarUrl: avatarUrl || null };
+  const previous = moogleScope();
+  CHAR = { name, world, lodestoneId: lodestoneId?.startsWith('manual:') ? null : lodestoneId, avatarUrl: avatarUrl || null };
   // Pull portrait and extended lodestone data from cache
   const cacheKey = `${name.toLowerCase()}|${world.toLowerCase()}`;
   const cache    = loadCharCache();
@@ -153,8 +154,12 @@ function applyCharacter(name, world, lodestoneId, avatarUrl) {
   }
   saveCharData();
   renderCharDisplay();
-  if (_cloudChars.some(c => c.lodestoneId === lodestoneId)) loadFromCloud();
-  else saveToCloud();
+  if (_cloudUser && previous !== moogleScope()) {
+    loadPersisted();
+    document.getElementById('inp-tomes').value = TOMES;
+    renderAll();
+    loadFromCloud();
+  }
   showToast(`Character set: ${name}`);
   const section = document.querySelector('.char-card-section');
   if (section) section.classList.remove('open');
@@ -164,7 +169,12 @@ function clearCharacter() {
   CHAR = { name: null, world: null, lodestoneId: null, avatarUrl: null };
   saveCharData();
   renderCharDisplay();
-  renderSummary();
+  if (_cloudUser) {
+    loadPersisted();
+    document.getElementById('inp-tomes').value = TOMES;
+    renderAll();
+    loadFromCloud();
+  } else renderSummary();
 }
 
 function renderCharDisplay() {
