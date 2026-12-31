@@ -25,6 +25,8 @@ async function query(sql, params = []) {
     headers: { Authorization: 'Bearer ' + adminToken, 'Content-Type': 'application/json' },
     body: JSON.stringify({ sql, params: params.map(String) }),
   });
+  assert.match(response.headers.get('content-type') || '', /application\/json/,
+    `D1 returned an unexpected response (HTTP ${response.status})`);
   const result = await response.json();
   assert.ok(response.ok && result.success && result.result.every(part => part.success),
     `D1 fixture query failed (HTTP ${response.status})`);
@@ -59,10 +61,19 @@ function status(page) {
 }
 
 async function readOutcome() {
-  const versionResponse = await fetch(site + '/data/version.json');
-  assert.equal((await versionResponse.json()).commit, deployedCommit, 'Expected the Moogle release in production');
   let browser;
+  let fixtureStarted = false;
   try {
+    browser = await chromium.launch();
+    const publicPage = await browser.newPage();
+    const versionResponse = await publicPage.goto(site + '/data/version.json', { waitUntil: 'domcontentloaded' });
+    assert.equal(versionResponse.status(), 200, 'Production version request');
+    assert.match(versionResponse.headers()['content-type'] || '', /application\/json/, 'Production version is JSON');
+    assert.equal((await versionResponse.json()).commit, deployedCommit, 'Expected the Moogle release in production');
+    await publicPage.close();
+    console.log('Production browser reached the expected build');
+
+    fixtureStarted = true;
     const [user] = await query('INSERT INTO users(discord_id, username) VALUES (?, ?) RETURNING id',
       [fixtureId, 'Moogle Smoke Test']);
     await query('INSERT INTO sessions(token,user_id,discord_id,username,expires_at) VALUES (?, ?, ?, ?, ?)',
@@ -74,7 +85,6 @@ async function readOutcome() {
       [user.id, character, event, 7]);
     assert.equal(schemaCheck.revision, 1, 'D1 migration 0008 supplies revision 1');
 
-    browser = await chromium.launch();
     const first = await getNewPage(browser);
     await first.goto('/moogle/');
     await expect(status(first)).toHaveText('Cloud save is up to date.');
@@ -136,10 +146,12 @@ async function readOutcome() {
     try {
       if (browser) await browser.close();
     } finally {
-      await query('DELETE FROM users WHERE discord_id = ?', [fixtureId]);
-      const [session] = await query('SELECT count(*) AS total FROM sessions WHERE discord_id = ?', [fixtureId]);
-      assert.equal(session.total, 0, 'The temporary session must be removed');
-      console.log('Removed the isolated production account and its data');
+      if (fixtureStarted) {
+        await query('DELETE FROM users WHERE discord_id = ?', [fixtureId]);
+        const [session] = await query('SELECT count(*) AS total FROM sessions WHERE discord_id = ?', [fixtureId]);
+        assert.equal(session.total, 0, 'The temporary session must be removed');
+        console.log('Removed the isolated production account and its data');
+      }
     }
   }
 }
