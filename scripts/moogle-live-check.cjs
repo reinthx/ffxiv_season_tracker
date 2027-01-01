@@ -1,5 +1,4 @@
 const assert = require('node:assert/strict');
-const { randomUUID } = require('node:crypto');
 const { chromium, expect } = require('@playwright/test');
 
 const site = 'https://ffxiv.reinth.win';
@@ -7,33 +6,7 @@ const deployedCommit = '1d5a041b5375c487de4c275367d87d8c2ce94902';
 const event = 'moogle-2026-astronomy-2';
 const character = '999999999919';
 const api = `/api/moogle/${event}`;
-const account = process.env.CLOUDFLARE_ACCOUNT_ID;
-const adminToken = process.env.CLOUDFLARE_API_TOKEN;
-delete process.env.CLOUDFLARE_ACCOUNT_ID;
-delete process.env.CLOUDFLARE_API_TOKEN;
-assert.match(account || '', /^[a-f0-9]{32}$/i);
-assert.ok(adminToken, 'Missing D1 credentials');
-
-const fixtureId = 'moogle-smoke-' + randomUUID();
-const sessionToken = randomUUID();
-const dbUrl = `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/19f10690-b59c-4580-8fa8-c4008eb95be4/query`;
-const tokenExpiry = Math.floor(Date.now() / 1000) + 600;
-
-async function query(sql, params = []) {
-  const response = await fetch(dbUrl, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
-    headers: { Authorization: 'Bearer ' + adminToken, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sql, params: params.map(String) }),
-  });
-  assert.match(response.headers.get('content-type') || '', /application\/json/,
-    `D1 returned an unexpected response (HTTP ${response.status})`);
-  const result = await response.json();
-  assert.ok(response.ok && result.success && result.result.every(part => part.success),
-    `D1 fixture query failed (HTTP ${response.status})`);
-  return result.result[0].results;
-}
-
-async function getNewPage(browser) {
+async function getNewPage(browser, sessionToken) {
   const context = await browser.newContext({ baseURL: site });
   await context.addCookies([{ name: '__session', value: sessionToken, url: site, httpOnly: true, secure: true }]);
   const page = await context.newPage();
@@ -60,11 +33,11 @@ function status(page) {
   return page.locator('#moogle-cloud-status');
 }
 
-async function readOutcome() {
+async function verifyMoogleLive({ sessionToken }) {
+  assert.match(sessionToken, /^[a-f0-9-]{36}$/);
   let browser;
-  let fixtureStarted = false;
   try {
-    browser = await chromium.launch();
+    browser = await chromium.launch({ channel: 'chrome' });
     const publicPage = await browser.newPage();
     const versionResponse = await publicPage.goto(site + '/data/version.json', { waitUntil: 'domcontentloaded' });
     assert.equal(versionResponse.status(), 200, 'Production version request');
@@ -73,19 +46,7 @@ async function readOutcome() {
     await publicPage.close();
     console.log('Production browser reached the expected build');
 
-    fixtureStarted = true;
-    const [user] = await query('INSERT INTO users(discord_id, username) VALUES (?, ?) RETURNING id',
-      [fixtureId, 'Moogle Smoke Test']);
-    await query('INSERT INTO sessions(token,user_id,discord_id,username,expires_at) VALUES (?, ?, ?, ?, ?)',
-      [sessionToken, user.id, fixtureId, 'Moogle Smoke Test', tokenExpiry]);
-    await query('INSERT INTO tracker_saves(user_id,lodestone_id,character_name,character_world,data) VALUES (?, ?, ?, ?, ?)',
-      [user.id, character, 'Moogle Smoke Test', 'Alpha', 'l=1&x=0&g=25']);
-    const [schemaCheck] = await query(
-      'INSERT INTO moogle_progress(user_id,lodestone_id,event_key,tomes_current) VALUES (?, ?, ?, ?) RETURNING revision',
-      [user.id, character, event, 7]);
-    assert.equal(schemaCheck.revision, 1, 'D1 migration 0008 supplies revision 1');
-
-    const first = await getNewPage(browser);
+    const first = await getNewPage(browser, sessionToken);
     await first.goto('/moogle/');
     await expect(status(first)).toHaveText('Cloud save is up to date.');
     await expect(first.locator('#inp-tomes')).toHaveValue('7');
@@ -112,7 +73,7 @@ async function readOutcome() {
     await first.unroute('**' + api + '*');
     console.log('A lost acknowledgement retried the exact write and kept D1 at the same revision');
 
-    const second = await getNewPage(browser);
+    const second = await getNewPage(browser, sessionToken);
     await second.goto('/moogle/');
     await expect(status(second)).toHaveText('Cloud save is up to date.');
     await expect(second.locator('#inp-tomes')).toHaveValue('12');
@@ -143,20 +104,8 @@ async function readOutcome() {
     await readSave(second, 5, 25);
     console.log('Replacing the cloud copy explicitly stored the draft at the next revision');
   } finally {
-    try {
-      if (browser) await browser.close();
-    } finally {
-      if (fixtureStarted) {
-        await query('DELETE FROM users WHERE discord_id = ?', [fixtureId]);
-        const [session] = await query('SELECT count(*) AS total FROM sessions WHERE discord_id = ?', [fixtureId]);
-        assert.equal(session.total, 0, 'The temporary session must be removed');
-        console.log('Removed the isolated production account and its data');
-      }
-    }
+    if (browser) await browser.close();
   }
 }
 
-readOutcome().catch(error => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
+module.exports = { verifyMoogleLive };

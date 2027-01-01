@@ -2,15 +2,20 @@ name: ci
 
 on:
   workflow_dispatch:
+    inputs:
+      cleanup_run_id:
+        description: Production fixture run ID to clean up. Leave empty to provision.
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 jobs:
-  moogle-live-check:
+  moogle-live-fixture:
     if: github.repository == 'reinthx/ffxiv_season_tracker' && github.ref == 'refs/heads/moogle-live-check'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v6
         with:
@@ -18,11 +23,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: Verify the deployed Moogle UI and D1 using an isolated temporary account
-        run: node scripts/moogle-live-check.cjs
+      - name: Manage the isolated temporary Moogle test account
+        run: node scripts/moogle-live-fixture.cjs
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FIXTURE_CLEANUP_RUN_ID: ${{ inputs.cleanup_run_id }}
