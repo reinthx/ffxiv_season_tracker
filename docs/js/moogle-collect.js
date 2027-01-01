@@ -127,7 +127,7 @@ async function checkCollectedViaFFXIVCollect(forceLatest = false) {
       if (hoursSince < 24) {
         const hoursLeft = Math.ceil(24 - hoursSince);
         showToast(`Lodestone sync already requested today. Try again in ${hoursLeft}h.`);
-        if (btn) { btn.disabled = false; btn.textContent = '🔍 Check owned'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'Check owned'; }
         return;
       }
     }
@@ -149,7 +149,7 @@ async function checkCollectedViaFFXIVCollect(forceLatest = false) {
       if (!cachedIds) cachedIds = _loadCollectCache(CHAR.lodestoneId);
       if (cachedIds) {
         _applyCollectCache(cachedIds);
-        if (btn) { btn.disabled = false; btn.textContent = '🔍 Check owned'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'Check owned'; }
         return;
       }
       // No cache at all — fall through to API call despite rate limit
@@ -227,7 +227,7 @@ async function checkCollectedViaFFXIVCollect(forceLatest = false) {
   } catch (e) {
     showToast('FFXIV Collect check failed: ' + e.message);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '🔍 Check owned'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Check owned'; }
   }
 }
 

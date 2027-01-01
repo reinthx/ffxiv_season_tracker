@@ -26,28 +26,6 @@
     <div id="site-nav"></div>
   </header>
 
-  <!-- ══ SERIES TIMELINE BANNER ══════════════════════════ -->
-  <div class="series-banner">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-      <div>
-        <span class="font-cinzel" id="banner-series-name" style="color:var(--gold); font-size:0.95rem; font-weight:600;">Series 10</span>
-        <span id="banner-patch" style="color:var(--text-muted); font-size:0.82rem; margin-left:10px;">Patch 7.4</span>
-      </div>
-      <div style="display:flex; gap:16px; font-size:0.82rem;">
-        <!-- <span><span id="banner-elapsed" style="color:var(--text); font-weight:600;">—</span> <span style="color:var(--text-muted);">days elapsed</span></span> -->
-        <span><span id="banner-remain" style="color:var(--gold); font-weight:600;">—</span> <span style="color:var(--text-muted);">days left</span></span>
-      </div>
-    </div>
-    <div class="progress-track thin">
-      <div class="progress-fill pf-purple" id="series-timeline-bar" style="width:0%"></div>
-    </div>
-    <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-muted); margin-top:5px;">
-      <span id="banner-start-label">—</span>
-      <span id="banner-pct-label" style="color:var(--purple);">—% of series elapsed</span>
-      <span id="banner-end-label">—</span>
-    </div>
-  </div>
-
   <!-- ══ TAB NAV ════════════════════════════════════════════ -->
   <nav class="tab-nav">
     <button class="tab-btn active" id="tab-btn-tracker" onclick="switchTab('tracker')">Tracker</button>
@@ -86,6 +64,14 @@
       <div class="meter-caption"><span id="lv-label"></span><strong id="level-pct"></strong></div>
       <div class="progress-track"><div class="progress-fill" id="level-bar"></div></div>
       <div class="meter-legend"><span id="level-xp-label"></span><span id="lv-next-label"></span></div>
+      <div class="meter-caption">
+        <span><span id="banner-series-name"></span> timeline <small id="banner-patch"></small></span>
+        <strong id="banner-remain"></strong>
+      </div>
+      <div class="progress-track"><div class="progress-fill pf-purple" id="series-timeline-bar"></div></div>
+      <div class="meter-legend">
+        <span id="banner-start-label"></span><span id="banner-pct-label"></span><span id="banner-end-label"></span>
+      </div>
     </div>
   </section>
   <!-- ══ STAT GRID ════════════════════════════════════════ -->

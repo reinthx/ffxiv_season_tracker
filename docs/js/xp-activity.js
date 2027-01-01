@@ -1,8 +1,8 @@
 // One calendar day starts at the Frontline reset. Old date-only readings
 // retain their original labels because their exact observation time is unknown.
 const xpActivity = (() => {
-  const DAY = 86400000;
-  const resetDay = ms => Math.floor((ms - 15 * 3600000) / DAY);
+  const DAY = DAY_MS;
+  const resetDay = frontlineResetDay;
   const dayOf = iso => Date.parse(iso) / DAY;
   const iso = day => new Date(day * DAY).toISOString().slice(0,10);
   const label = day => fmtDS(iso(day));

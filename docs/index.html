@@ -40,7 +40,7 @@
       <div><select id="character" aria-label="Dashboard character"></select><span id="world" hidden></span>
       <div id="job"></div>
       <div id="company"></div>
-      <p id="sync"></p></div>
+      <p id="sync" hidden><span id="sync-label"></span><time id="sync-time" hidden></time></p></div>
     </div>
     </div>
   </section>
@@ -66,6 +66,10 @@
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 7v9q0 7-12 14Q4 23 4 16V7zM16 9l4 6-4 7-4-7z"/></svg>
       <h3>Series Tracker</h3>
       <div class="reading">Track PvP levels, plan your daily XP and check milestone rewards.</div>
+      <div class="card-detail">
+        <span id="frontline-activity" hidden></span>
+        Frontline reset <time id="frontline-reset"></time>
+      </div>
       <span class="foot" id="series-end">PvP Series</span>
     </a>
     <a href="/moogle/" id="moogle-card" data-section="moogle">

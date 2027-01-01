@@ -4,12 +4,6 @@
 //                   moogle-character.js, moogle-auth.js
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-// FFXIV servers run on Pacific time — event starts/ends are at midnight PT.
-// Always derive "today" in the PT timezone so events go live at the correct moment.
-function todayPT() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
-}
-
 // ── Data ──────────────────────────────────────────────
 let EVENT          = null;   // active event from moogle_events.json
 let UPCOMING_EVENT = null;   // announced but not yet started

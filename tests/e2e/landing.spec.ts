@@ -92,8 +92,9 @@ test('dashboard uses linked progress and scoped cloud saves without writing', as
   await page.setViewportSize({ width: 375, height: 812 });
   const writes: string[] = [];
   const character = { lodestoneId:'123', characterName:'Luna Maris', characterWorld:'Alpha',
-    data:'l=2&g=25', syncedAt:1796572800, plugin:{pvp:{series:12,level:16,xp:2000},
-      moogle:{event:'moogle-2026-astronomy-2',tomes:52,book:{w1_1:'claimed'}}} };
+    data:'l=2&g=25', syncedAt:Date.parse('2026-12-06T19:48:00Z')/1000,
+    plugin:{resistance:{PLD:2},pvp:{series:12,level:16,xp:2000,matches:[[Date.parse('2026-12-06T15:00:00Z')/1000,2,3,2500]]},
+      moogle:{event:'moogle-2026-astronomy-2',tomes:52,tokens:3,book:{w1_1:'claimed'}}} };
   await page.route('**/api/**', route => {
     const req = route.request();
     if (req.method() !== 'GET') writes.push(req.url());
@@ -109,11 +110,31 @@ test('dashboard uses linked progress and scoped cloud saves without writing', as
   });
   await page.goto('/');
   await expect(page.locator('#welcome')).toHaveText('Luna Maris');
+  await expect(page.locator('#sync-time')).toHaveAttribute('datetime','2026-12-06T19:48:00.000Z');
+  await expect(page.locator('#frontline-activity')).toHaveText('Frontline played this reset');
+  await expect(page.locator('#frontline-reset')).toHaveAttribute('datetime','2026-12-07T15:00:00.000Z');
   await expect(page.locator('#pvp-card')).toContainText('57,500 XP to goal');
   await expect(page.locator('#moogle-card')).toContainText('48 tomes short · Weekly complete');
-  await expect(page.locator('#relic-card')).toContainText('PLD · For Want of a Memory');
+  await expect(page.locator('#relic-card')).toContainText('PLD · The Will to Resist');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(writes).toEqual([]);
+});
+
+test('the dashboard excludes Frontline matches from the previous reset', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-08T02:00:00Z'));
+  const character = {lodestoneId:'1', characterName:'Tester', plugin:{
+    pvp:{series:12,level:1,xp:0,matches:[[Date.parse('2026-12-07T14:59:59Z')/1000,2,3,2500]]},
+    moogle:{event:'moogle-2026-astronomy-2',tomes:52,weekly:{week:1,duty:'hullbreaker'}}
+  }};
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/me') return route.fulfill({json:{username:'Tester'}});
+    if (path === '/api/characters') return route.fulfill({json:[character]});
+    return route.fulfill({status:404});
+  });
+  await page.goto('/');
+  await expect(page.locator('#pvp-card')).toContainText('Level 1 / 25');
+  await expect(page.locator('#frontline-activity')).toBeHidden();
 });
 
 test('switching characters discards late responses and account-wide fallback data', async ({ page }) => {

@@ -139,6 +139,15 @@ function setText(id, v) { const e = document.getElementById(id); if (e) e.textCo
 function setW(id, p)    { const e = document.getElementById(id); if (e) e.style.width = p + '%'; }
 function cap(s)          { return s ? s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ') : ''; }
 function fmtDate(d)      { return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }); }
+function todayPT() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
+}
+
+const DAY_MS = 86400000;
+const FRONTLINE_RESET_MS = 15 * 3600000;
+function frontlineResetDay(ms) {
+  return Math.floor((ms - FRONTLINE_RESET_MS) / DAY_MS);
+}
 function showToast(msg)  { const e = document.getElementById('toast'); if (!e) return; e.textContent = msg; e.classList.add('show'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), 2600); }
 
 // A later weapon proves the earlier turn-ins and only the shared grinds before it.

@@ -1,9 +1,54 @@
 (() => {
   const el = id => document.getElementById(id);
-  const day = new Date().toISOString().slice(0, 10);
+  const day = todayPT();
   const date = iso => new Date(iso.slice(0,10) + 'T00:00:00Z')
     .toLocaleDateString(undefined, { month:'short', day:'numeric', timeZone:'UTC' });
   el('today').textContent = date(day) + ' · ' + day.slice(0,4);
+  const relativeTime = new Intl.RelativeTimeFormat(undefined, {numeric:'auto'});
+  let selectedCharacter, currentSeries;
+
+  function updateStatus() {
+    const now = Date.now();
+    const resetDay = frontlineResetDay(now);
+    const next = new Date((resetDay + 1) * DAY_MS + FRONTLINE_RESET_MS);
+    const reset = el('frontline-reset');
+    reset.dateTime = next.toISOString();
+    reset.textContent = next.toLocaleString(undefined, {
+      month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short'
+    });
+
+    const pvp = selectedCharacter?.plugin?.pvp;
+    const activity = el('frontline-activity');
+    activity.hidden = !pvp || pvp.series !== currentSeries || !pvp.matches?.some(([seconds, mode]) =>
+      mode === 2 && seconds * 1000 <= now && frontlineResetDay(seconds * 1000) === resetDay);
+    activity.textContent = activity.hidden ? '' : 'Frontline played this reset';
+
+    const character = selectedCharacter;
+    el('sync').hidden = !character?.plugin;
+    el('sync-label').textContent = character?.plugin ? 'Plugin snapshot' : '';
+    const time = el('sync-time');
+    time.hidden = !character?.plugin || !character.syncedAt;
+    if (time.hidden) {
+      time.removeAttribute('datetime');
+      time.removeAttribute('title');
+      time.textContent = '';
+      return;
+    }
+    const synced = new Date(character.syncedAt * 1000);
+    const minutes = Math.floor(Math.max(0, now - synced.getTime()) / 60000);
+    time.dateTime = synced.toISOString();
+    time.title = synced.toLocaleString();
+    time.textContent = minutes < 1 ? 'just now'
+      : minutes < 60 ? relativeTime.format(-minutes, 'minute')
+      : minutes < 1440 ? relativeTime.format(-Math.floor(minutes / 60), 'hour')
+      : relativeTime.format(-Math.floor(minutes / 1440), 'day');
+  }
+
+  updateStatus();
+  window.setInterval(updateStatus, 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) updateStatus();
+  });
 
   async function load(path) {
     const r = await fetch(path);
@@ -15,6 +60,8 @@
   const series = load('/data/series.json').then(data => {
     const current = data.series.find(s => s.current);
     if (!current) return;
+    currentSeries = current.num;
+    updateStatus();
     el('series-end').textContent = 'Series ' + current.num +
       (current.patchEnd ? ' · Ends ' + date(current.patchEnd) : '');
     return { ...data, current };
@@ -114,6 +161,8 @@
   let selection = 0, account;
   function show(c) {
     const generation = ++selection;
+    selectedCharacter = c;
+    updateStatus();
     document.querySelector('.horizon').classList.add('personal');
     el('intro').textContent = c.lodestoneTitle || 'Character overview';
     el('welcome').textContent = c.characterName || c.label || 'Adventurer';
@@ -123,8 +172,6 @@
     el('job').textContent = [c.lodestoneClass, c.lodestoneClassLevel && 'Lv. ' + c.lodestoneClassLevel].filter(Boolean).join(' · ');
     el('company').textContent = c.lodestoneFC || '';
     characterPortrait(account,c);
-    el('sync').textContent = c.syncedAt ? 'Last sync · ' + new Date(c.syncedAt*1000).toLocaleString()
-      : c.plugin ? 'Plugin snapshot loaded' : '';
     for (const [id, read] of [['pvp',pvp],['moogle',moogle],['relic',relic]]) {
       const row = el(id+'-card').querySelector('.reading');
       row.textContent = 'Loading…';

@@ -178,14 +178,22 @@ function clearCharacter() {
 }
 
 function renderCharDisplay() {
-  const el = document.getElementById('mog-char-display');
-  if (!el) return;
   renderMooglePlayer();
-  const hasCollectibles = EVENT && (EVENT.shop || []).some(i => i.unique && i.collectId != null && COLLECT_CATEGORY_MAP[i.category]);
-  const collectBtn = (CHAR.lodestoneId && hasCollectibles)
-    ? `<button class="btn btn-outline" id="btn-check-collect" style="padding:3px 8px;font-size:10px;flex-shrink:0;" title="Auto-mark items you already own via FFXIV Collect" onclick="checkCollectedViaFFXIVCollect()">🔍 Check owned</button>
-       <button class="btn btn-ghost" style="padding:3px 6px;font-size:10px;flex-shrink:0;color:var(--text-muted);" title="Re-fetch from FFXIV Collect" onclick="checkCollectedViaFFXIVCollect(true)">↺</button>`
-    : '';
-  const clearBtn = `<button class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" title="Clear character" onclick="clearCharacter()">✕</button>`;
-  renderCharBadge(el, CHAR.name ? CHAR : null, collectBtn + clearBtn);
+  const linked = !!CHAR.name;
+  document.getElementById('moogle-link').hidden = linked;
+  document.getElementById('moogle-actions').hidden = !linked;
+  const canCheck = CHAR.lodestoneId && EVENT?.shop.some(i =>
+    i.unique && i.collectId != null && COLLECT_CATEGORY_MAP[i.category]);
+  document.getElementById('btn-check-collect').hidden = !canCheck;
+  document.getElementById('btn-refresh-collect').hidden = !canCheck;
+  const profile = document.getElementById('moogle-player');
+  if (linked) {
+    const path = CHAR.lodestoneId ? encodeURIComponent(CHAR.lodestoneId) + '/' :
+      '?' + new URLSearchParams({ q: CHAR.name, worldname: CHAR.world || '' });
+    profile.href = 'https://na.finalfantasyxiv.com/lodestone/character/' + path;
+    profile.title = 'View on the Lodestone';
+  } else {
+    profile.removeAttribute('href');
+    profile.removeAttribute('title');
+  }
 }

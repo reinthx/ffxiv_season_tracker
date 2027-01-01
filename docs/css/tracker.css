@@ -3,7 +3,7 @@
 .tracker .page-eyebrow { padding-top:0; margin:0; }
 .tracker .aetherlog-home { font-size:13px; font-weight:600; }
 .tracker h1 { font:700 clamp(26px,3.4vw,38px)/1.15 Cinzel,Georgia,serif; margin:8px 0; color:var(--text); }
-.tracker :is(.series-banner,.card,.stat-card) { border-radius:15px; }
+.tracker :is(.card,.stat-card) { border-radius:15px; }
 .tracker .grid-2-col > * { min-width:0; }
 .tracker .char-card-header { width:100%; border:0; color:var(--text); font:600 13px Inter,sans-serif; }
 .tracker .char-badge { margin-bottom:12px; }
@@ -19,7 +19,6 @@
 #settings-toggle:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 #progress-settings { margin-top:16px; }
 #progress-card:has(#progress-settings[hidden]) { padding-block:12px; }
-.tracker .series-banner { padding:14px 20px; margin-bottom:10px; }
 .tracker .section-title, .tracker .tab-btn.active { color:var(--accent); }
 .tracker .tab-btn.active { border-color:var(--accent); }
 .tracker .stat-card { text-align:left; padding:14px 18px; background:linear-gradient(130deg,color-mix(in srgb,var(--accent) 6%,transparent),transparent),var(--card); }
@@ -46,9 +45,20 @@
 #banner-tome-type { display:block; margin-top:4px; font-size:12px; }
 #moogle-funded { color:#ffda8c; }
 #moogle-funding-bar { background:linear-gradient(90deg,#e69662,#ffda8c); }
+#moogle-player { color:inherit; text-decoration:none; }
+#moogle-player[href]:hover { text-decoration:underline; text-underline-offset:4px; }
+#moogle-actions:not([hidden]) { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+#moogle-actions button {
+  border:1px solid #fff4; color:#eff6ff; background:#091629cc; border-radius:9px;
+  min-width:32px; min-height:32px; cursor:pointer; font:600 14px Inter,sans-serif;
+}
+#moogle-actions #btn-check-collect { padding:0 10px; color:#ffda8c; border-color:#ffda8c88; font:600 12px Inter,sans-serif; }
+#moogle-actions button:hover { background:#304560; }
+#moogle-actions button:disabled { opacity:.65; cursor:wait; }
 .tracker-meters { background:#091629d9; padding:17px 20px; border:1px solid #ffffff26; border-radius:14px; font-variant-numeric:tabular-nums; }
 .meter-caption,.meter-legend { display:flex; justify-content:space-between; align-items:baseline; gap:6px; flex-wrap:wrap; }
 .meter-caption { font-size:14px; font-weight:600; }
+#banner-patch { color:#cfdeef; font-weight:400; margin-left:4px; }
 .meter-legend { font-size:12px; color:#cfdeef; }
 .meter-legend + .meter-caption { margin-top:17px; }
 .tracker-meters .progress-track { margin:7px 0; background:#293a51; }
@@ -100,7 +110,6 @@
   .tracker .char-card-body > div > div { min-width:0; }
   .tracker .char-card-body input { max-width:100%; }
   .tracker .page-eyebrow { padding-top:45px; }
-  .tracker .series-banner { padding:12px; }
   .tracker .card { padding:14px; }
   .tracker-player { gap:16px; }
   .tracker-meters { padding:14px; }

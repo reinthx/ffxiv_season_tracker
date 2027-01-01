@@ -296,14 +296,13 @@ function _renderImmediate() {
   document.getElementById('inp-level').readOnly = !!linked;
   document.getElementById('inp-xp').readOnly = !!linked;
 
-  // Series banner
-  setText('banner-elapsed', st.elapsed);
-  setText('banner-remain',  st.daysLeft);
+  // Series timeline
+  setText('banner-remain', st.daysLeft + (st.daysLeft === 1 ? ' day left' : ' days left'));
   setW('series-timeline-bar', st.seriesPct);
   setText('banner-start-label', fmtDS(CURRENT_SERIES.patchStart));
   const endLabel = (CURRENT_SERIES.patchEndEstimated ? '~' : '') + fmtDS(CURRENT_SERIES.patchEnd);
   setText('banner-end-label',   endLabel);
-  setText('banner-pct-label', st.seriesPct.toFixed(1) + '% of series elapsed');
+  setText('banner-pct-label', st.seriesPct.toFixed(1) + '% elapsed');
 
   // Progress bars
   setText('season-pct', st.seasonPct.toFixed(1)+'%');
@@ -838,7 +837,7 @@ async function renderSeriesCard(player, stats, series, milestones) {
   const color = name => style.getPropertyValue('--'+name).trim();
   const bg = color('bg'), panel = color('card'), ink = color('text');
   const accent = color('series-ink'), gold = color('gold');
-  const scene = color('card-scene').match(/url\(["']?([^"')]+)/)?.[1];
+  const scene = color('card-scene-original').match(/url\(["']?([^"')]+)/)?.[1];
 
   async function load(url, proxy = false) {
     if (!url) return null;

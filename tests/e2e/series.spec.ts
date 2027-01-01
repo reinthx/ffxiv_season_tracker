@@ -37,6 +37,10 @@ test('series tracker loads current Series 12 with 25 rewards', async ({ page }) 
   await gotoSeries(page);
 
   await expect(page.locator('#banner-patch')).toHaveText('Patch 7.56');
+  await expect(page.locator('.tracker-meters .progress-track')).toHaveCount(3);
+  await expect(page.locator('.tracker-meters #series-timeline-bar')).toBeVisible();
+  await expect(page.locator('#banner-remain')).toHaveText(/\d+ days? left/);
+  await expect(page.locator('#banner-pct-label')).toContainText('% elapsed');
   await expect(page.locator('#rewards-title')).toHaveText('Series 12 Rewards');
 
   const cards = page.locator('#rewards-grid .reward-card');

@@ -7,6 +7,23 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#banner-event-name')).toHaveText('The Second Hunt for Astronomy');
 });
 
+test('linked character actions live in the hero until cleared', async ({ page }) => {
+  await expect(page.locator('#moogle-link')).toBeVisible();
+  await page.evaluate(() => (window as any).applyCharacter('Test Player','Gilgamesh','123456',null));
+  await expect(page.locator('#moogle-link')).toBeHidden();
+  await expect(page.locator('#moogle-player')).toHaveAttribute('href', /character\/123456\/$/);
+  const hero = page.locator('.tracker-hero');
+  await expect(hero.getByRole('button',{name:'Check owned'})).toBeVisible();
+  await expect(hero.getByRole('button',{name:'Refresh from FFXIV Collect'})).toBeVisible();
+  await page.setViewportSize({width:360,height:800});
+  await expect(page.locator('#event-timeline-bar')).toBeVisible();
+  expect(await hero.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+  await hero.getByRole('button',{name:'Clear character'}).click();
+  await expect(page.locator('#moogle-actions')).toBeHidden();
+  await expect(page.locator('#moogle-link')).toBeVisible();
+  await expect(page.locator('#moogle-player')).not.toHaveAttribute('href',/.+/);
+});
+
 test('moogle tracker shows active Astronomy event with full shop', async ({ page }) => {
   await expect(page.locator('#banner-tome-type')).toHaveText('Irregular Tomestone of Astronomy II');
   await expect(page.locator('#shop-grid .shop-row')).toHaveCount(30);

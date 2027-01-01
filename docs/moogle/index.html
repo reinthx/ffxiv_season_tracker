@@ -34,10 +34,15 @@
         <div class="tracker-portrait" id="moogle-portrait"><span>✦</span><img hidden alt="" referrerpolicy="no-referrer"></div>
         <div class="tracker-name">
           <div class="tracker-eyebrow" id="banner-event-name"></div>
-          <h2 id="moogle-player">Your progress</h2>
+          <h2><a id="moogle-player" target="_blank" rel="noopener">Your progress</a></h2>
           <div id="moogle-world"></div>
           <div id="moogle-wallet"></div>
           <div id="banner-tome-type"></div>
+          <div id="moogle-actions" role="group" aria-label="Character actions" hidden>
+            <button id="btn-check-collect" title="Check owned items via FFXIV Collect" onclick="checkCollectedViaFFXIVCollect()">Check owned</button>
+            <button id="btn-refresh-collect" title="Refresh from FFXIV Collect" aria-label="Refresh from FFXIV Collect" onclick="checkCollectedViaFFXIVCollect(true)">↻</button>
+            <button aria-label="Clear character" title="Clear character" onclick="clearCharacter()">✕</button>
+          </div>
         </div>
       </div>
       <div class="tracker-meters">
@@ -61,7 +66,6 @@
 
   <!-- ══ MAIN CONTENT (hidden until event loaded) ════════ -->
   <div id="main-content" style="display:none;">
-
     <div id="moogle-cloud" class="moogle-cloud" hidden>
       <span id="moogle-cloud-status" role="status"></span>
       <button class="btn btn-outline" id="moogle-cloud-retry" type="button" hidden>Retry</button>
@@ -82,14 +86,12 @@
     <div id="tab-wishlist-content">
 
       <!-- ── Character section ───────────────────────────── -->
-      <div class="char-card-section" style="margin-bottom:18px;">
+      <div id="moogle-link" class="char-card-section" style="margin-bottom:18px;">
         <div class="char-card-header" onclick="this.closest('.char-card-section').classList.toggle('open')">
           <em class="char-toggle-icon">▶</em>
           <span class="font-cinzel" style="font-size:0.82rem; letter-spacing:0.06em;">Link Your Character</span>
           <span style="font-size:10px; color:var(--text-muted); font-weight:400; margin-left:2px;">— enables FFXIV Collect integration</span>
         </div>
-        <!-- Character display (shown when linked) -->
-        <div id="mog-char-display" class="char-badge" style="display:none;"></div>
         <div class="char-card-body">
           <p style="font-size:11px; color:var(--text-muted); margin-bottom:12px; line-height:1.6;">
             Link your Lodestone character to enable automatic FFXIV Collect integration for tracking owned collectibles.
